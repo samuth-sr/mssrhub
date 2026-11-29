@@ -46,7 +46,7 @@ function retNorm(r) {      // Returned items: { on, items: [{ n, s: linked to St
   return items.length ? { on: true, items } : null;
 }
 function normAct(cat, a) {
-  const o = { n: a.n }; if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) o.vt = { on: true, o: vtClean(a.vt.o) }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
+  const o = { n: a.n }; if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
   { const sl = Array.isArray(a.subs) ? a.subs.map(String) : (a.sub ? [String(a.sub)] : []), su = sl.filter((x, i) => sl.indexOf(x) === i); if (su.length && !(su.length === 1 && su[0] === '')) o.subs = su; }      // sub categories it appears under ('' = also stand-alone)
   if (+a.minPh > 0) o.minPh = Math.min(MAX_PHOTOS, Math.floor(+a.minPh));
   if (a.dev === true) { o.dev = true; o.devMax = Math.max(2, Math.min(10, Math.floor(+a.devMax) || 10)); if (Array.isArray(a.de)) o.de = DEV_KEYS.filter(k => a.de.includes(k)); if (a.devPts === 'fixed' && +a.ptMulti > 0) { o.devPts = 'fixed'; o.ptMulti = Math.min(10000, Math.round(+a.ptMulti * 100) / 100); } }      // Multiple devices
@@ -324,17 +324,23 @@ function cfStack(f) {
   if (f.kind === 'spin') return cfDir(f) === 'v';
   return false;
 }
+const CF_OTHER_IN = '<input class="form-control mt-1 cf-other hidden" maxlength="80" autocomplete="off" placeholder="Type the other value">';
+function cfOtherSync(el) {      // the box for the typed value shows only while Other is picked
+  if (!el || el.dataset.other !== '1') return;
+  const v = el.dataset.kind === 'radio' ? (($('.rc-chip.active', el) || {}).dataset || {}).v : el.value, t = el.parentNode.querySelector('.cf-other');
+  if (t) show(t, v === 'Other');
+}
 function customFieldHtml(f) {
   const sc = cfStack(f) ? ' cf-stack' : '';
   const lab = '<label class="form-label">' + esc(f.label) + (f.req ? ' <span class="rq">*</span>' : '') + '</label>';
-  if (f.kind === 'select') return '<div class="mb-3' + sc + '">' + lab + '<select class="form-select" data-fid="' + esc(f.id) + '" data-kind="select"><option value="">Select…</option>' +
-    (f.opts || []).map(o => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('') + '</select></div>';
+  if (f.kind === 'select') return '<div class="mb-3' + sc + '">' + lab + '<select class="form-select" data-fid="' + esc(f.id) + '" data-kind="select"' + (f.other ? ' data-other="1"' : '') + '><option value="">Select…</option>' +
+    (f.opts || []).map(o => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('') + (f.other ? '<option value="Other">Other</option>' : '') + '</select>' + (f.other ? CF_OTHER_IN : '') + '</div>';
   if (f.kind === 'info') return '<div class="mb-3 info-lbl">' + (f.label ? '<div class="fw-semibold">' + esc(f.label) + '</div>' : '') + '<div class="small" style="white-space:pre-wrap">' + esc(f.text || '') + '</div></div>';
   if (f.kind === 'scan') return '<div class="mb-3' + sc + '">' + lab + '<div class="scan-field" data-fid="' + esc(f.id) + '" data-kind="scan"><div class="scan-thumbs"></div><button type="button" class="btn btn-soft scan-btn"><i class="bi bi-file-earmark-text me-1"></i>Scan document</button><input type="file" accept="image/*" capture="environment" class="scan-file hidden"><div class="small text-muted scan-note">Take a photo of the paper. It is straightened and cleaned like a scanner and sent to Telegram as one PDF.</div></div></div>';
   if (f.kind === 'toggle') return '<div class="yn-row" data-fid="' + esc(f.id) + '" data-kind="toggle"><label class="form-check-label">' + esc(f.label) + '</label><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" aria-label="' + esc(f.label) + '"><span class="yn-t small fw-semibold">No</span></div></div>';
   const vert = cfDir(f) === 'v';
-  if (f.kind === 'radio') return '<div class="mb-3' + sc + '">' + lab + '<div class="chips' + (vert ? ' opt-v' : '') + '" data-fid="' + esc(f.id) + '" data-kind="radio">' +
-    (f.opts || []).map(o => '<button type="button" class="chip rc-chip" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div></div>';
+  if (f.kind === 'radio') return '<div class="mb-3' + sc + '">' + lab + '<div class="chips' + (vert ? ' opt-v' : '') + '" data-fid="' + esc(f.id) + '" data-kind="radio"' + (f.other ? ' data-other="1"' : '') + '>' +
+    (f.opts || []).map(o => '<button type="button" class="chip rc-chip" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') + (f.other ? '<button type="button" class="chip rc-chip" data-v="Other">Other</button>' : '') + '</div>' + (f.other ? CF_OTHER_IN : '') + '</div>';
   if (f.kind === 'check') return '<div class="mb-3' + sc + '">' + lab + '<div data-fid="' + esc(f.id) + '" data-kind="check">' +
     (f.opts || []).map(o => '<div class="form-check' + (vert ? '' : ' form-check-inline') + '"><label class="form-check-label"><input class="form-check-input" type="checkbox" value="' + esc(o) + '"> ' + esc(o) + '</label></div>').join('') + '</div></div>';
   if (f.kind === 'spin' && vert) return '<div class="mb-3' + sc + '">' + lab + '<div class="spin spin-v" data-fid="' + esc(f.id) + '" data-kind="spin" data-min="' + (f.min == null ? 0 : f.min) + '" data-max="' + (f.max == null ? 100 : f.max) + '" data-step="' + (f.step || 1) + '">' +
@@ -355,17 +361,23 @@ document.addEventListener('click', e => {      // spin number bar: - / +
 });
 document.addEventListener('click', e => {      // option buttons: pick one, tap again to clear
   const b = e.target.closest('.rc-chip'); if (!b) return;
-  const on = !b.classList.contains('active'); $$('.rc-chip', b.parentNode).forEach(x => x.classList.remove('active')); b.classList.toggle('active', on);
+  const on = !b.classList.contains('active'); $$('.rc-chip', b.parentNode).forEach(x => x.classList.remove('active')); b.classList.toggle('active', on); cfOtherSync(b.parentNode);
 });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.other === '1') cfOtherSync(e.target); });
 /** Value of an extra box: text, or an array of ticked values for tick boxes. */
+function cfOtherVal(el, v) { if (v !== 'Other' || el.dataset.other !== '1') return v; const t = el.parentNode.querySelector('.cf-other'), x = t ? t.value.trim() : ''; return x ? 'Other – ' + x : 'Other'; }
 function customVal(el) {
-  if (el.dataset.kind === 'radio') { const a = $('.rc-chip.active', el); return a ? a.dataset.v : ''; }
+  if (el.dataset.kind === 'radio') { const a = $('.rc-chip.active', el); return cfOtherVal(el, a ? a.dataset.v : ''); }
   if (el.dataset.kind === 'spin') return String($('.spin-in', el).value || '').trim();
   if (el.dataset.kind === 'toggle') return $('input', el).checked ? 'Yes' : 'No';
   if (el.dataset.kind === 'scan') { const n = (el._pages || []).length; return n ? n + (n > 1 ? ' pages' : ' page') : (el.dataset.saved || ''); }
-  return el.dataset.kind === 'check' ? $$('input:checked', el).map(i => i.value) : String(el.value || '').trim();
+  return el.dataset.kind === 'check' ? $$('input:checked', el).map(i => i.value) : cfOtherVal(el, String(el.value || '').trim());
 }
-function setCustomVal(el, v) {
+function setCustomVal(el, v) {      // an "Other – text" value goes back into the Other choice and its box
+  if (el.dataset.other === '1') { const s = String(Array.isArray(v) ? v[0] : (v == null ? '' : v)), m = /^Other(?: – (.*))?$/.exec(s); if (m) { setCustomVal0(el, 'Other'); const t = el.parentNode.querySelector('.cf-other'); if (t) t.value = m[1] || ''; cfOtherSync(el); return; } }
+  setCustomVal0(el, v); cfOtherSync(el);
+}
+function setCustomVal0(el, v) {
   if (el.dataset.kind === 'radio') { $$('.rc-chip', el).forEach(b => b.classList.toggle('active', b.dataset.v === (Array.isArray(v) ? v[0] : v))); return; }
   if (el.dataset.kind === 'spin') { const sv = Array.isArray(v) ? v[0] : v; $('.spin-in', el).value = sv == null || sv === '' ? (+el.dataset.min <= 0 && +el.dataset.max >= 0 ? 0 : el.dataset.min) : sv; return; }
   if (el.dataset.kind === 'scan') { if (!(el._pages || []).length) { el.dataset.saved = Array.isArray(v) ? v[0] || '' : (v == null ? '' : v); scanPaint(el); } return; }
@@ -419,8 +431,8 @@ function applyOrder(root, d) {
 /** "More devices" sits between the boxes each device has of its own and the shared boxes: right after the last Each box. */
 function placeDev(root, d) {
   const w = $('.dev-wrap', root); if (!w || !d || !d.dev) return;
-  const ek = DEV_KEYS.filter(k => lvl(d, k) > 0 && devDe(d).includes(k)), kids = Array.from(root.children);
-  const els = kids.filter(el => el.dataset && ek.includes(el.dataset.fk)); if (!els.length) return;
+  const ek = DEV_KEYS.filter(k => devAvail(d, k) && devDe(d).includes(k)), kids = Array.from(root.children), cl = el => el.classList;
+  const els = kids.filter(el => (el.dataset && ek.includes(el.dataset.fk)) || (ek.includes('custom') && cl(el).contains('custom-wrap')) || (ek.includes('items') && cl(el).contains('stock-wrap')) || (ek.includes('ret') && cl(el).contains('ret-wrap'))); if (!els.length) return;
   const rank = el => el.style.order !== '' ? parseFloat(el.style.order) : kids.indexOf(el);
   const last = els.reduce((m, el) => (rank(el) >= rank(m) ? el : m));
   last.after(w); w.style.order = last.style.order;
@@ -554,33 +566,44 @@ function failDef(d) {
   return o;
 }
 /* ---- Other devices: one record can carry up to 20 devices, each with its own terminal name, MID, TID and serial number ---- */
-const DEV_KEYS = ['merchant', 'mid', 'tid', 'serial', 'oldSn', 'newSn', 'business', 'remarks', 'phone', 'tag'], DEV_DEF = ['merchant', 'mid', 'tid', 'serial', 'oldSn', 'newSn'];      // fields a device can have of its own (Each) or share with device 1 (Shared)
+const DEV_KEYS = ['merchant', 'mid', 'tid', 'sim', 'standee', 'serial', 'oldSn', 'newSn', 'business', 'btype', 'ptype', 'hours', 'group', 'zone', 'remarks', 'phone', 'tag', 'custom', 'items', 'ret'], DEV_DEF = ['merchant', 'mid', 'tid', 'serial', 'oldSn', 'newSn', 'ret'];      // boxes a device can have of its own (Each) or share with device 1 (Shared)
+const DEV_XK = ['business', 'btype', 'ptype', 'group', 'zone', 'remarks', 'phone', 'tag'], DEV_NAMES = { custom: 'Added fields', items: 'Items used', ret: 'Returned items' };
+const devCf = d => ((d && d.custom) || []).filter(f => f.kind !== 'info' && f.kind !== 'scan' && !f.off);      // added fields a device card can show
+/** Can this box be set to Shared / Each for the activity? (only boxes the activity shows) */
+const devAvail = (d, k) => k === 'custom' ? devCf(d).length > 0 : k === 'items' ? !!(d && d.stock && !d.stock.free && lvl(d, 'items') > 0 && stkQtyItems(d).length) : k === 'ret' ? !!(d && d.ret && d.ret.on) : lvl(d, k) > 0;
 const devDe = d => Array.isArray(d && d.de) ? d.de : DEV_DEF;
 const devMaxOf = d => Math.max(2, Math.min(10, +(d && d.devMax) || 10));
 function devSync(card) {      // keeps what was typed in the device rows
   const rows = $$('.dev-row', card.el); if (!rows.length) return;
   const old = card.devs || [];
-  card.devs = rows.map((r, i) => Object.assign({}, old[i] || {}, { name: ($('.dv-name', r) || {}).value || '', mid: ($('.dv-mid', r) || {}).value || '', tid: ($('.dv-tid', r) || {}).value || '', sn: (($('.dv-sn', r) || {}).value || '').toUpperCase(), old: (($('.dv-old', r) || {}).value || '').toUpperCase(), nw: (($('.dv-new', r) || {}).value || '').toUpperCase(), x: Object.assign({}, (old[i] || {}).x, ...$$('.dv-x', r).map(e => ({ [e.dataset.k]: e.value }))) }));
+  card.devs = rows.map((r, i) => Object.assign({}, old[i] || {}, { name: ($('.dv-name', r) || {}).value || '', mid: ($('.dv-mid', r) || {}).value || '', tid: ($('.dv-tid', r) || {}).value || '', sn: (($('.dv-sn', r) || {}).value || '').toUpperCase(), old: (($('.dv-old', r) || {}).value || '').toUpperCase(), nw: (($('.dv-new', r) || {}).value || '').toUpperCase(), x: Object.assign({}, (old[i] || {}).x, ...$$('.dv-x', r).map(e => ({ [e.dataset.k]: e.value }))), yn: Object.assign({}, (old[i] || {}).yn, ...$$('.dv-yn', r).map(e => ({ [e.dataset.k]: e.checked }))), iu: Object.assign({}, (old[i] || {}).iu, ...$$('.dv-iu', r).map(e => ({ [e.dataset.n]: Math.max(0, Math.floor(+e.value) || 0) }))), cx: Object.assign({}, (old[i] || {}).cx, ...$$('.dv-cx [data-fid]', r).map(e => ({ [e.dataset.fid]: customVal(e) }))) }));
 }
 function renderDevs(card, d, nosync) {
   const w = $('.dev-wrap', card.el), on = !!(d && d.dev) && !qcOn(card);
   show(w, on); if (!on) { card.devs = []; w.innerHTML = ''; return; }
   if (!nosync) devSync(card); card.devs = card.devs || [];
-  const dd = card.res === 'fail' && d.res && d.res.on ? failDef(d) : d, L0 = k => lvl(dd, k), L = k => devDe(d).includes(k) ? L0(k) : 0, max = devMaxOf(d), star = k => L(k) === 2 ? ' <span class="rq">*</span>' : '';
-  const retOn = !!(d.ret && d.ret.on) && card.res !== 'fail';
+  const dd = card.res === 'fail' && d.res && d.res.on ? failDef(d) : d, L0 = k => lvl(dd, k), L = k => devDe(d).includes(k) ? L0(k) : 0, EC = k => devDe(d).includes(k) && devAvail(dd, k), max = devMaxOf(d), star = k => L(k) === 2 ? ' <span class="rq">*</span>' : '';
+  const retOn = !!(d.ret && d.ret.on) && card.res !== 'fail' && devDe(d).includes('ret');
   const row = (v, i) => { v.ret = v.ret || {};
     return '<div class="dev-row" data-i="' + i + '"><div class="d-flex justify-content-between align-items-center mb-1"><b class="small">Device ' + (i + 2) + '</b><button type="button" class="btn btn-sm btn-outline-danger border-0 dv-del" aria-label="Remove device"><i class="bi bi-x-lg"></i></button></div>' +
     ((L('merchant') || L('mid') || L('tid')) ? '<button type="button" class="btn btn-soft btn-sm w-100 mb-2 dv-scan"><i class="bi bi-qr-code-scan me-1"></i>Scan KHQR (fills name, MID, TID)</button>' : '') +
     (L('merchant') ? '<div class="mb-2"><label class="form-label">Terminal name' + star('merchant') + '</label><input class="form-control dv-name" maxlength="120" autocomplete="off" value="' + esc(v.name || '') + '"></div>' : '') +
-    ((L('mid') || L('tid')) ? '<div class="row g-2 mb-2">' + (L('mid') ? '<div class="col"><label class="form-label">MID' + star('mid') + '</label><input class="form-control dv-mid" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(v.mid || '') + '"></div>' : '') + (L('tid') ? '<div class="col"><label class="form-label">TID' + star('tid') + '</label><input class="form-control dv-tid" maxlength="30" autocomplete="off" value="' + esc(v.tid || '') + '"></div>' : '') + '</div>' : '') +
+    (L('mid') ? '<div class="mb-2"><label class="form-label">MID' + star('mid') + '</label><input class="form-control dv-mid" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(v.mid || '') + '"></div>' : '') +
+    (L('tid') ? '<div class="mb-2"><label class="form-label">TID' + star('tid') + '</label><input class="form-control dv-tid" maxlength="30" autocomplete="off" value="' + esc(v.tid || '') + '"></div>' : '') +
+    ['sim', 'standee'].map(k => L(k) ? '<div class="yn-row mb-2' + ((v.yn || {})[k] ? ' on' : '') + '"><label class="form-check-label">' + FIELD_NAMES[k] + '</label><div class="form-check form-switch m-0"><input class="form-check-input dv-yn" data-k="' + k + '" type="checkbox" role="switch" aria-label="' + FIELD_NAMES[k] + '"' + ((v.yn || {})[k] ? ' checked' : '') + '><span class="yn-t small fw-semibold">' + ((v.yn || {})[k] ? 'Yes' : 'No') + '</span></div></div>' : '').join('') +
     (L('serial') ? '<div class="mb-1"><label class="form-label">Serial number' + star('serial') + '</label><div class="input-group"><input class="form-control dv-sn" autocapitalize="characters" autocomplete="off" value="' + esc(v.sn || '') + '"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' : '') +
     (L('oldSn') ? '<div class="mb-2"><label class="form-label">Old S/N' + star('oldSn') + '</label><div class="input-group"><input class="form-control dv-old" autocapitalize="characters" autocomplete="off" value="' + esc(v.old || '') + '"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' : '') +
     (L('newSn') ? '<div class="mb-2"><label class="form-label">New S/N' + star('newSn') + '</label><div class="input-group"><input class="form-control dv-new" autocapitalize="characters" autocomplete="off" value="' + esc(v.nw || '') + '"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' : '') +
-    ['business', 'remarks', 'phone', 'tag'].map(k => L(k) ? '<div class="mb-2"><label class="form-label">' + FIELD_NAMES[k] + star(k) + '</label><input class="form-control dv-x" data-k="' + k + '" maxlength="' + (k === 'remarks' ? 500 : 120) + '" autocomplete="off" value="' + esc((v.x || {})[k] || '') + '"></div>' : '').join('') +
+    (L('hours') ? '<div class="mb-2"><label class="form-label">Business hours' + star('hours') + '</label><div class="d-flex align-items-center gap-2"><span class="small text-muted">Open</span><input type="time" class="form-control dv-x" data-k="hOpen" value="' + esc((v.x || {}).hOpen || '') + '"><span class="small text-muted">Close</span><input type="time" class="form-control dv-x" data-k="hClose" value="' + esc((v.x || {}).hClose || '') + '"></div></div>' : '') +
+    (EC('custom') ? '<div class="dv-cx"></div>' : '') +
+    (EC('items') ? '<div class="acc-wrap"><div class="form-label mt-2"><i class="bi bi-box-seam me-1"></i>Items used</div>' + stkQtyItems(dd).map(x => '<div class="acc-row"><span class="acc-n">' + esc(x.name) + '</span><input type="number" class="form-control dv-iu" data-n="' + esc(x.name) + '" min="0" max="' + (stkOne(x.name) ? 1 : stkMax(x.name)) + '" step="' + (stkOne(x.name) ? 1 : stkStep(x.name)) + '" inputmode="numeric" style="width:90px" value="' + ((v.iu || {})[x.name] || 0) + '"></div>').join('') + '</div>' : '') +
+    DEV_XK.map(k => L(k) ? '<div class="mb-2"><label class="form-label">' + FIELD_NAMES[k] + star(k) + '</label><input class="form-control dv-x" data-k="' + k + '" maxlength="' + (k === 'remarks' ? 500 : 120) + '" autocomplete="off" value="' + esc((v.x || {})[k] || '') + '"></div>' : '').join('') +
     (retOn ? '<div class="acc-wrap"><div class="form-label mt-2"><i class="bi bi-box-arrow-in-down me-1"></i>Returned items</div>' + d.ret.items.map(x => { const s = v.ret[x.n] || '1'; return '<div class="acc-row" data-n="' + esc(x.n) + '"><span class="acc-n">' + esc(x.n) + '</span><span class="acc-st">' + RET_ST.map(p => '<button type="button" class="acc-b' + (s === p[0] ? ' on-' + p[0] : '') + '" data-s="' + p[0] + '">' + p[1] + '</button>').join('') + '</span></div>'; }).join('') + '</div>' : '') +
     '</div>'; };
   w.innerHTML = '<div class="dev-title"><i class="bi bi-hdd-network me-1"></i>More devices of this merchant <span class="text-muted fw-normal small">(same date, location and photos as device 1; up to ' + max + ' devices in all)</span></div>' + card.devs.map(row).join('') +
     (card.devs.length + 1 < max ? '<button type="button" class="btn btn-soft w-100 dv-add"><i class="bi bi-plus-lg me-1"></i>Add another device <span class="text-muted">(' + card.devs.length + ' of ' + (max - 1) + ' added)</span></button>' : '<div class="small text-muted">That is the most devices for one record (' + max + ').</div>');
+  const cfl = devCf(dd);
+  $$('.dev-row', w).forEach((r, i) => { const bx = $('.dv-cx', r); if (!bx) return; renderCustom(bx, { custom: cfl }); $$('[data-fid]', bx).forEach(el => { const sv = ((card.devs[i] || {}).cx || {})[el.dataset.fid]; if (sv != null) setCustomVal(el, sv); }); });
 }
 function devWire(card) {
   const w = $('.dev-wrap', card.el), cur = () => { const a = $('.f-act', card.el).value; return a ? effDef(curType, a, S.sub || '') : null; };
@@ -592,6 +615,7 @@ function devWire(card) {
     const del = e.target.closest('.dv-del');
     if (del) { devSync(card); card.devs.splice(+del.closest('.dev-row').dataset.i, 1); renderDevs(card, cur(), true); }
   });
+  w.addEventListener('change', e => { if (e.target.classList.contains('dv-yn')) syncYn(e.target); });
   w.addEventListener('input', e => {
     const t = e.target;
     if (t.classList.contains('dv-mid') && midPrefix(curType)) { const r = t.closest('.dev-row'), tid = $('.dv-tid', r), m = t.value.replace(/\D/g, ''); if (tid && (!tid.value || tid.dataset.auto === '1') && m.length >= 8) { tid.value = m.slice(-8); tid.dataset.auto = '1'; } }
@@ -601,11 +625,12 @@ function devWire(card) {
 }
 /** The boxes shown on a merchant card follow its result: the normal rules, or the Unsuccessful rules. */
 /* ---- Visit type (On site / Remote ...): the admin names the types and the points of each ---- */
+const vtName = d => (d && d.vt && d.vt.name) || 'Visit type';
 function renderVt(card, d) {
   const w = $('.vt-wrap', card.el), on = !!(d && d.vt && d.vt.on && d.vt.o.length);
   show(w, on); if (!on) { card.vt = ''; w.innerHTML = ''; return; }
   if (!d.vt.o.some(x => x.n === card.vt)) card.vt = '';
-  w.innerHTML = '<label class="form-label">Visit type <span class="rq">*</span></label><div class="chips">' + d.vt.o.map(x => '<button type="button" class="chip vt-chip' + (card.vt === x.n ? ' active' : '') + '" data-n="' + esc(x.n) + '">' + esc(x.n) + '</button>').join('') + '</div>';
+  w.innerHTML = '<label class="form-label">' + esc(vtName(d)) + ' <span class="rq">*</span></label><div class="chips">' + d.vt.o.map(x => '<button type="button" class="chip vt-chip' + (card.vt === x.n ? ' active' : '') + '" data-n="' + esc(x.n) + '">' + esc(x.n) + '</button>').join('') + '</div>';
 }
 /* ---- Returned items (Return / Terminate): each item is 1 / N/a / Damaged / Lost, set per activity by the admin; Replacement can also ask the condition of the old POS ---- */
 const RET_ST = [['1', '1'], ['n', 'N/a'], ['d', 'Damaged'], ['l', 'Lost']];
@@ -1719,7 +1744,7 @@ $('#submitBtn').addEventListener('click', async () => {
     if (L('phone') && g('.f-phone') && !PHONE_RE.test(g('.f-phone'))) { bad('the phone number looks wrong.', '.f-phone'); return; }
     const extra = {}, docs = [];
     for (const f of ((ad && ad.custom) || [])) {
-      const inp = $('[data-fid="' + f.id + '"]', c.el), v = inp ? customVal(inp) : '';
+      const inp = $('.custom-wrap [data-fid="' + f.id + '"]', c.el), v = inp ? customVal(inp) : '';
       if (f.kind === 'spin' && v.length && parseFloat(v) === 0) continue;      // zero = nothing to record
       if (!v.length) { if (f.req) { bad((f.kind === 'select' || f.kind === 'radio' ? 'choose ' : f.kind === 'check' ? 'tick at least one ' : f.kind === 'scan' ? 'scan ' : 'enter ') + f.label + '.'); if (inp && inp.focus) inp.focus(); return; } continue; }
       if ((f.kind === 'number' || f.kind === 'spin') && !/^-?\d+(\.\d+)?$/.test(v)) { bad(f.label + ' must be a number.'); return; }
@@ -1755,7 +1780,7 @@ $('#submitBtn').addEventListener('click', async () => {
       merchant: v('merchant', '.f-name'), mid: v('mid', '.f-mid'), tid: v('tid', '.f-tid'), sim: L('sim') ? $('.f-sim', c.el).checked : false, standee: L('standee') ? $('.f-standee', c.el).checked : false, business: v('business', '.f-biz'), remarks: v('remarks', '.f-rem'),
       serial: v('serial', '.f-serial'), oldSn: v('oldSn', '.f-old'), newSn: v('newSn', '.f-new'), phone: v('phone', '.f-phone'), tag: v('tag', '.f-tag'),
       btype: v('btype', '.f-btype'), ptype: v('ptype', '.f-ptype'), commune: L('commune') ? $('#fDistrict').value.trim() : '', zone: v('zone', '.f-zone'), province: L('province') ? $('#fProvince').value.trim() : '', sub: S.sub || '', group: v('group', '.f-group'), hours: L('hours') && g('.f-open') ? g('.f-open') + ' - ' + g('.f-close') : '', photos: L('photo') ? c.photos : [], stock: stockLines ? stockLines.map(l => ({ item: l.item, dir: stkDirOf(ad.stock, l), sn: l.sn, qty: l.qty, cond: l.cond, reason: l.reason })) : stockLines });
-    if (ad0 && ad0.vt && ad0.vt.on && ad0.vt.o.length && !c.vt) { bad('choose the visit type.'); $('.vt-wrap', c.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (ad0 && ad0.vt && ad0.vt.on && ad0.vt.o.length && !c.vt) { bad('choose the ' + vtName(ad0).toLowerCase() + '.'); $('.vt-wrap', c.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (ad0 && ad0.vt && ad0.vt.on && c.vt) items[items.length - 1].vt = c.vt;
     if (ad0 && ad0.ret && ad0.ret.on && !fail && c.ret) items[items.length - 1].ret = ad0.ret.items.map(x => ({ n: x.n, s: c.ret[x.n] || '1' }));
     docSets.push(docs);
@@ -1765,7 +1790,7 @@ $('#submitBtn').addEventListener('click', async () => {
       if (sn0) seen[sn0] = 1;
       for (let di = 0; di < c.devs.length; di++) {
         const v = c.devs[di], tag = 'Device ' + (di + 2) + ': ', no = m => { toast('Merchant ' + (i + 1) + ' · ' + tag + m, 'danger'); $('.dev-wrap', c.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-        const f = $$('.dev-row', c.el)[di], E = k => devDe(ad0).includes(k) ? L(k) : 0, vx = v.x || {};
+        const f = $$('.dev-row', c.el)[di], E = k => devDe(ad0).includes(k) ? L(k) : 0, EC = k => devDe(ad0).includes(k), vx = v.x || {}, dx = {};
         if (E('merchant') === 2 && !v.name.trim()) { no('enter the terminal name.'); if (f) $('.dv-name', f).focus(); return; }
         if (E('mid') && v.mid.trim()) { const m = midLenMsg(ad, v.mid.trim()); if (m) { no(m); return; } if (midPrefix(curType) && v.mid.trim()[0] !== midPrefix(curType)) { no('the MID of ' + curType + ' must start with ' + midPrefix(curType) + '.'); return; } }
         if (E('mid') === 2 && !v.mid.trim()) { no('enter the MID.'); if (f) $('.dv-mid', f).focus(); return; }
@@ -1774,12 +1799,17 @@ $('#submitBtn').addEventListener('click', async () => {
         if (E('oldSn') === 2 && !(v.old || '').trim()) { no('enter the Old S/N.'); if (f) $('.dv-old', f).focus(); return; }
         if (E('newSn') === 2 && !(v.nw || '').trim()) { no('enter the New S/N.'); if (f) $('.dv-new', f).focus(); return; }
         if (v.old && v.nw && v.old.trim() === v.nw.trim()) { no('the new S/N must be different from the old S/N.'); if (f) $('.dv-new', f).focus(); return; }
-        for (const k of ['business', 'remarks', 'phone', 'tag']) { if (E(k) === 2 && !(vx[k] || '').trim()) { no('enter ' + FIELD_NAMES[k] + '.'); return; } }
+        if (E('hours') && (E('hours') === 2 ? !(vx.hOpen && vx.hClose) : !!vx.hOpen !== !!vx.hClose)) { no('enter both opening and closing time.'); return; }
+        if (EC('custom') && devCf(ad0).length) { for (const cf of devCf(ad0)) { const el = f && $('.dv-cx [data-fid="' + cf.id + '"]', f), cv = el ? customVal(el) : ''; if (!cv.length) { if (cf.req) { no((cf.kind === 'select' || cf.kind === 'radio' ? 'choose ' : cf.kind === 'check' ? 'tick at least one ' : 'enter ') + cf.label + '.'); return; } continue; } if (cf.kind === 'spin' && parseFloat(cv) === 0) continue; if ((cf.kind === 'number' || cf.kind === 'spin') && !/^-?\d+(\.\d+)?$/.test(cv)) { no(cf.label + ' must be a number.'); return; } if (cf.kind === 'phone' && !PHONE_RE.test(cv)) { no(cf.label + ' looks wrong.'); return; } dx[cf.id] = cv; } }
+        for (const k of DEV_XK) { if (E(k) === 2 && !(vx[k] || '').trim()) { no('enter ' + FIELD_NAMES[k] + '.'); return; } }
+        if (EC('items') && devAvail(ad0, 'items') && E('items') === 0 && lvl(ad0, 'items') === 2 && !Object.keys(v.iu || {}).some(n => +v.iu[n] > 0)) { no('Items used: enter at least one item.'); return; }
         if (E('phone') && (vx.phone || '').trim() && !PHONE_RE.test(vx.phone.trim())) { no('the phone number looks wrong.'); return; }
         if (!v.name.trim() && !v.mid.trim() && !v.tid.trim() && !v.sn.trim() && !(v.old || '').trim() && !(v.nw || '').trim() && !Object.keys(vx).some(k => E(k) && (vx[k] || '').trim())) { no('fill it in or remove it.'); return; }
         const sn = v.sn.trim().toUpperCase(); if (sn) { if (seen[sn]) { no('the serial number ' + sn + ' is used twice.'); return; } seen[sn] = 1; }
-        items.push(Object.assign({}, main, { merchant: E('merchant') ? v.name.trim() : main.merchant, mid: E('mid') ? v.mid.trim() : main.mid, tid: E('tid') ? v.tid.trim().toUpperCase() : main.tid, serial: E('serial') ? sn : main.serial, oldSn: E('oldSn') ? (v.old || '').trim() : main.oldSn, newSn: E('newSn') ? (v.nw || '').trim() : main.newSn, ...Object.fromEntries(['business', 'remarks', 'phone', 'tag'].filter(k => E(k)).map(k => [k, (vx[k] || '').trim() || (k === 'business' ? 'N/A' : '')])),
-          photos: [], stock: undefined, taskId: undefined, ret: ad0.ret && ad0.ret.on && !fail ? ad0.ret.items.map(x => ({ n: x.n, s: (v.ret || {})[x.n] || '1' })) : undefined, devOf: lead }));
+        items.push(Object.assign({}, main, { merchant: E('merchant') ? v.name.trim() : main.merchant, mid: E('mid') ? v.mid.trim() : main.mid, tid: E('tid') ? v.tid.trim().toUpperCase() : main.tid, serial: E('serial') ? sn : main.serial, sim: E('sim') ? !!(v.yn || {}).sim : main.sim, standee: E('standee') ? !!(v.yn || {}).standee : main.standee, oldSn: E('oldSn') ? (v.old || '').trim() : main.oldSn, newSn: E('newSn') ? (v.nw || '').trim() : main.newSn, ...Object.fromEntries(DEV_XK.filter(k => E(k)).map(k => [k, (vx[k] || '').trim() || (k === 'business' ? 'N/A' : '')])),
+          photos: [], taskId: undefined, hours: E('hours') ? (vx.hOpen && vx.hClose ? vx.hOpen + ' - ' + vx.hClose : '') : main.hours, extra: Object.assign({}, main.extra, dx),
+          stock: EC('items') && !fail && ad0.stock && !ad0.stock.free ? Object.keys(v.iu || {}).filter(n => +v.iu[n] > 0).map(n => ({ item: n, dir: 'out', kind: 'qty', sn: '', qty: +v.iu[n], cond: '', reason: '' })) : undefined,
+          ret: EC('ret') && ad0.ret && ad0.ret.on && !fail ? ad0.ret.items.map(x => ({ n: x.n, s: (v.ret || {})[x.n] || '1' })) : undefined, devOf: lead }));
         docSets.push([]);
       }
     }
@@ -3032,9 +3062,9 @@ function ceActPanel(t, ti, a, ai) {
       '<div class="small text-muted fw-bold mt-2">ADD FROM STOCK <span class="fw-normal">(quantity items)</span></div><div class="chips mb-2">' + (((S.stockItems || []).filter(x => x.kind === 'qty' && !(a.giv.items || []).some(y => y.n.toLowerCase() === x.name.toLowerCase())).map(x => '<button type="button" class="chip a-gvpick" data-n="' + esc(x.name) + '">+ ' + esc(x.name) + '</button>').join('')) || '<span class="text-muted">None left</span>') + '</div>' +
       '<div class="input-group input-group-sm"><input class="form-control a-gvin" maxlength="40" placeholder="Or type a name (record only), e.g. AC Power Cable"><button type="button" class="btn btn-soft a-gvadd">Add</button></div>' +
       '<div class="text-muted mt-2">Record only = only written on the record (for sets that go with the POS / SB). Stock = 1 is also cut from Stock. Nothing is given when the result is Unsuccessful.</div></div>' : '') +
-    (a.vt && a.vt.on ? '<div class="ce-dev small"><div class="ce-lab">VISIT TYPES AND POINTS <span class="fw-normal text-muted">(blank points = the activity\'s normal points)</span></div>' + (a.vt.o || []).map((x, k) => '<div class="row g-2 align-items-end mb-1" data-vk="' + k + '"><div class="col-5"><div class="text-muted">Name</div><input class="form-control form-control-sm a-vtn" maxlength="30" value="' + esc(x.n) + '"></div><div class="col-3"><div class="text-muted">Successful</div><input class="form-control form-control-sm a-vtp" type="number" min="0" step="0.5" value="' + (x.p || '') + '"></div><div class="col-3"><div class="text-muted">Unsuccessful</div><input class="form-control form-control-sm a-vtf" type="number" min="0" step="0.5" value="' + (x.pf || '') + '"></div><div class="col-1">' + ((a.vt.o || []).length > 2 ? '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-vtdel" aria-label="Remove"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>').join('') + ((a.vt.o || []).length < 4 ? '<button type="button" class="btn btn-soft btn-sm mt-1 a-vtadd"><i class="bi bi-plus-lg me-1"></i>Add visit type</button>' : '') + '</div>' : '') +
+    (a.vt && a.vt.on ? '<div class="ce-dev small"><div class="ce-lab">VISIT TYPES AND POINTS <span class="fw-normal text-muted">(blank points = the activity\'s normal points)</span></div><div class="d-flex align-items-center gap-2 mb-2"><span class="text-muted">Box name (form and Telegram)</span><input class="form-control form-control-sm a-vtname" maxlength="30" placeholder="Visit type" value="' + esc(a.vt.name || '') + '"></div>' + (a.vt.o || []).map((x, k) => '<div class="row g-2 align-items-end mb-1" data-vk="' + k + '"><div class="col-5"><div class="text-muted">Name</div><input class="form-control form-control-sm a-vtn" maxlength="30" value="' + esc(x.n) + '"></div><div class="col-3"><div class="text-muted">Successful</div><input class="form-control form-control-sm a-vtp" type="number" min="0" step="0.5" value="' + (x.p || '') + '"></div><div class="col-3"><div class="text-muted">Unsuccessful</div><input class="form-control form-control-sm a-vtf" type="number" min="0" step="0.5" value="' + (x.pf || '') + '"></div><div class="col-1">' + ((a.vt.o || []).length > 2 ? '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-vtdel" aria-label="Remove"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>').join('') + ((a.vt.o || []).length < 4 ? '<button type="button" class="btn btn-soft btn-sm mt-1 a-vtadd"><i class="bi bi-plus-lg me-1"></i>Add visit type</button>' : '') + '</div>' : '') +
     '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div><div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div></div>' +
-    (a.dev ? '<div class="ce-dev small"><div class="ce-lab">MULTIPLE DEVICES</div><div class="d-flex align-items-center gap-2 mb-2"><span>Most devices in one submit</span><input class="form-control form-control-sm a-devmax" type="number" min="2" max="10" style="width:80px" value="' + (a.devMax || 10) + '"></div><div class="small text-muted fw-bold">POINTS WHEN MORE THAN ONE DEVICE</div><span class="fl-seg mb-1">' + [['', 'Main point × devices'], ['fixed', 'One point for the whole activity']].map(p => '<button type="button" class="a-devpts' + ((a.devPts || '') === p[0] ? ' active' : '') + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span>' + (a.devPts === 'fixed' ? '<div class="d-flex align-items-center gap-2"><span>Points for the whole activity</span><input class="form-control form-control-sm a-ptm" type="number" min="0" max="10000" step="0.5" style="width:90px" value="' + (a.ptMulti || '') + '"></div>' : '') + '<div class="text-muted mt-1">One device always earns the activity\'s normal point.</div><div class="small text-muted fw-bold mt-2">FIELDS: SHARED WITH DEVICE 1, OR EACH DEVICE HAS ITS OWN</div>' + DEV_KEYS.filter(k => lvl(a, k) > 0).map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + esc(FIELD_NAMES[k]) + '</span><span class="fl-seg">' + [[0, 'Shared'], [1, 'Each']].map(p => '<button type="button" class="a-de' + ((devDe(a).includes(k) ? 1 : 0) === p[0] ? ' active' : '') + '" data-k="' + k + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span></div>').join('') + '<div class="text-muted mt-1">Photos, location, date and all other boxes are always shared.</div></div>' : '') +
+    (a.dev ? '<div class="ce-dev small"><div class="ce-lab">MULTIPLE DEVICES</div><div class="d-flex align-items-center gap-2 mb-2"><span>Most devices in one submit</span><input class="form-control form-control-sm a-devmax" type="number" min="2" max="10" style="width:80px" value="' + (a.devMax || 10) + '"></div><div class="small text-muted fw-bold">POINTS WHEN MORE THAN ONE DEVICE</div><span class="fl-seg mb-1">' + [['', 'Main point × devices'], ['fixed', 'One point for the whole activity']].map(p => '<button type="button" class="a-devpts' + ((a.devPts || '') === p[0] ? ' active' : '') + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span>' + (a.devPts === 'fixed' ? '<div class="d-flex align-items-center gap-2"><span>Points for the whole activity</span><input class="form-control form-control-sm a-ptm" type="number" min="0" max="10000" step="0.5" style="width:90px" value="' + (a.ptMulti || '') + '"></div>' : '') + '<div class="text-muted mt-1">One device always earns the activity\'s normal point.</div><div class="small text-muted fw-bold mt-2">FIELDS: SHARED WITH DEVICE 1, OR EACH DEVICE HAS ITS OWN</div>' + DEV_KEYS.filter(k => devAvail(a, k)).map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + esc(FIELD_NAMES[k] || DEV_NAMES[k]) + '</span><span class="fl-seg">' + [[0, 'Shared'], [1, 'Each']].map(p => '<button type="button" class="a-de' + ((devDe(a).includes(k) ? 1 : 0) === p[0] ? ' active' : '') + '" data-k="' + k + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span></div>').join('') + '<div class="text-muted mt-1">Photos, location, date and all other boxes are always shared.</div></div>' : '') +
     (a.res && a.res.on ? '<div class="ce-res"><div class="ce-lab">UNSUCCESSFUL REASONS <span class="fw-normal text-muted">(one per line; staff choose one)</span></div><textarea class="form-control form-control-sm a-resr" rows="5" maxlength="1500">' + esc((a.res.r || []).join('\n')) + '</textarea><div class="chips mt-2"><button type="button" class="chip a-res-o' + (a.res.o !== false ? ' active' : '') + '">Allow “Other” with a note</button></div>' + resBoxRows(a) + '<div class="small text-muted mt-1">Serial number and stock boxes are always skipped, and no stock is taken, when a record is Unsuccessful.</div></div>' : '') +
     ((t.subs || []).length ? '<div class="mt-2"><div class="small">Appears under <span class="text-muted">(tap to add or remove; the box rules of each sub category apply there)</span></div><div class="chips mt-1 a-subs">' + t.subs.filter(s => s.n).map(s => ({ n: s.n, name: s.n })).map(o => '<button type="button" class="chip a-subchip' + (actSubs(a).includes(o.n) ? ' active' : '') + '" data-s="' + esc(o.n) + '">' + esc(o.name) + '</button>').join('') + '</div></div>' : '') +
     '<div class="ce-lab">BOXES TO FILL</div><div class="a-fields ce-boxes">' + ceFieldRows(a) + '</div>' +
@@ -3053,7 +3083,7 @@ function ceActPanel(t, ti, a, ai) {
           '<button type="button" class="btn btn-sm btn-outline-danger border-0 cf-del" aria-label="Remove field"><i class="bi bi-x"></i></button></div>' +
           (f.kind === 'info' ? '<textarea class="form-control form-control-sm cf-text mb-2" rows="3" maxlength="600" data-ci="' + ci + '" placeholder="Text shown on the form for this activity (nothing is saved)">' + esc(f.text || '') + '</textarea>' : '') +
           (['select', 'check', 'radio', 'toggle'].includes(f.kind) ? '<div class="cf-vics mb-2" data-ci="' + ci + '">' + vicHtml(f) + '</div>' : '') +
-          (f.kind === 'select' || f.kind === 'check' || f.kind === 'radio' ? '<input class="form-control form-control-sm cf-opts mb-2" data-ci="' + ci + '" placeholder="Values, separated by commas (e.g. Small, Medium, Large)" value="' + esc((f.opts || []).join(', ')) + '">' : '') +
+          (f.kind === 'select' || f.kind === 'radio' ? '<button type="button" class="chip cf-oth mb-2' + (f.other ? ' active' : '') + '" data-ci="' + ci + '" title="Staff can pick Other and type their own value">Allow Other (staff type a value)</button> ' : '') + (f.kind === 'select' || f.kind === 'check' || f.kind === 'radio' ? '<input class="form-control form-control-sm cf-opts mb-2" data-ci="' + ci + '" placeholder="Values, separated by commas (e.g. Small, Medium, Large)" value="' + esc((f.opts || []).join(', ')) + '">' : '') +
           (['spin', 'check', 'radio'].includes(f.kind) ? '<div class="d-flex gap-1 mb-1 align-items-center small text-muted" data-ci="' + ci + '">Layout <button type="button" class="chip cf-dir' + (cfDir(f) === 'h' ? ' active' : '') + '" data-d="h">Horizontal</button><button type="button" class="chip cf-dir' + (cfDir(f) === 'v' ? ' active' : '') + '" data-d="v">Vertical</button></div>' : '') +
           (f.kind === 'spin' ? '<div class="d-flex gap-1 mb-2 align-items-center small text-muted" data-ci="' + ci + '">Min <input class="form-control form-control-sm cf-min" type="number" style="max-width:80px" value="' + (f.min == null ? 0 : f.min) + '"> Max <input class="form-control form-control-sm cf-max" type="number" style="max-width:80px" value="' + (f.max == null ? 100 : f.max) + '"> Step <input class="form-control form-control-sm cf-step" type="number" min="0" step="any" style="max-width:70px" value="' + (f.step || 1) + '"></div>' : '') + cfAlsoHtml(ti, ai, ci, f)).join('') +
         
@@ -3137,6 +3167,7 @@ $('#catList').addEventListener('input', e => {
   else if (e.target.classList.contains('a-tgtopic')) t.acts[+e.target.closest('[data-ai]').dataset.ai].tgTopic = e.target.value.trim();
   else if (e.target.classList.contains('a-tg')) { t.acts[+e.target.closest('[data-ai]').dataset.ai].tg = e.target.value; cePreview(); }
   else if (e.target.classList.contains('a-vtn') || e.target.classList.contains('a-vtp') || e.target.classList.contains('a-vtf')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], x = a.vt.o[+e.target.closest('[data-vk]').dataset.vk], c = e.target.classList; if (c.contains('a-vtn')) x.n = e.target.value; else { const v = Math.round(+e.target.value * 100) / 100, k = c.contains('a-vtp') ? 'p' : 'pf'; if (v > 0) x[k] = Math.min(10000, v); else delete x[k]; } }
+  else if (e.target.classList.contains('a-vtname')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai]; if (e.target.value.trim()) a.vt.name = e.target.value; else delete a.vt.name; }
   else if (e.target.classList.contains('a-devmax')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], v = Math.floor(+e.target.value); if (v >= 2 && v <= 10) a.devMax = v; }
   else if (e.target.classList.contains('a-ptm')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], v = Math.round(+e.target.value * 100) / 100; if (v > 0) a.ptMulti = Math.min(10000, v); else delete a.ptMulti; }
   else if (e.target.classList.contains('a-pt') || e.target.classList.contains('a-ptf')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], k = e.target.classList.contains('a-pt') ? 'pt' : 'ptFail', v = Math.round(+e.target.value * 100) / 100; if (v > 0) a[k] = Math.min(10000, v); else delete a[k]; }
@@ -3254,6 +3285,7 @@ $('#catList').addEventListener('click', e => {
     renderCatEditor();
   }
   else if (e.target.closest('.cf-del')) { t.acts[ai].custom.splice(+e.target.closest('[data-ci]').dataset.ci, 1); renderCatEditor(); }
+  else if (e.target.closest('.cf-oth')) { const f = t.acts[ai].custom[+e.target.closest('.cf-oth').dataset.ci]; if (f.other) delete f.other; else f.other = true; renderCatEditor(); }
   else if (e.target.closest('.cf-lv')) { const b = e.target.closest('.cf-lv'), f = t.acts[ai].custom[+b.closest('[data-ci]').dataset.ci], v = +b.dataset.v; if (v === 0) f.off = true; else delete f.off; f.req = v === 2 && f.kind !== 'toggle'; $$('.cf-lv', b.parentNode).forEach(x => x.classList.toggle('active', x === b)); }
 });
 /* column buttons, header buttons and the order of the boxes */
@@ -4671,6 +4703,18 @@ function ptDelta(a, b, pct) {
   return '<span class="pt-' + (up ? 'up' : 'dn') + '">' + (up ? '▲ ' : '▼ ') + txt + '</span>';
 }
 function ptKey(g) { return [g.branch, g.user, g.type, g.sub, g.activity, g.res].join('\u0001'); }
+/** The target of one month, scaled to the period shown (this / last month = the month, quarter = 3 months, other periods = days / 30). */
+function ptFactor(per) { const r = S.pt.range; if (r === 'month' || r === 'lastmonth') return 1; if (r === 'quarter') return 3; const days = Math.round((new Date(per.cur.to + 'T00:00:00') - new Date(per.cur.from + 'T00:00:00')) / 864e5) + 1; return days / 30; }
+/** This month only: how far through the month we are (the share of the target expected by today). */
+function ptPace(per) { const t = new Date(); return t.getDate() / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
+$('#ptGrand').addEventListener('click', async e => {
+  if (e.target.closest('.pt-tedit')) { S.pt.editT = true; renderPoints(); return; }
+  if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; renderPoints(); return; }
+  const sv = e.target.closest('.pt-tsave'); if (!sv) return;
+  const n = +($('.pt-tin', $('#ptGrand')).value || 0);
+  busy(sv, true, 'Saving…');
+  try { await api('savePointTarget', S.token, n); S.pt.editT = false; toast('Monthly target saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
+});
 function renderPoints() {
   const d = S.pt.data, per = S.pt.per; if (!d) return;
   const cmp = !!d.prev, sum = (l, f) => l.reduce((t, g) => t + f(g), 0), tot = l => sum(l, g => g.pts);
@@ -4687,9 +4731,20 @@ function renderPoints() {
   const prevU = {}; (d.prev || []).forEach(g => { prevU[g.user] = (prevU[g.user] || 0) + g.pts; });
   const ranked = Object.keys(byU).map(k => byU[k]).sort((x, y) => y.pts - x.pts || x.user.localeCompare(y.user)), mxU = ranked.length ? Math.max(ranked[0].pts, 1) : 1;
   show($('#ptGrand'), ranked.length > 0);
-  $('#ptGrand').innerHTML = ranked.length ? '<div class="fw-bold small mb-1"><i class="bi bi-people me-1"></i>Grand total by staff</div><div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
-    ranked.map((u, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(u.user) + '</b></td><td>' + esc(u.branch) + '</td><td class="n">' + u.n + '</td><td class="n"><b>' + ptN(u.pts) + '</b></td><td style="min-width:70px"><div class="rb-t" style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(u.pts / mxU * 100) + '%;background:#5b4bd5"></i></div></td>' + (cmp ? '<td class="n">' + ptDelta(u.pts, prevU[u.user] || 0) + '</td>' : '') + '</tr>').join('') +
-    '<tr class="pt-gt"><td></td><td>GRAND TOTAL</td><td></td><td class="n">' + sum(ranked, u => u.n) + '</td><td class="n">' + ptN(tot(d.cur)) + '</td><td></td>' + (cmp ? '<td class="n">' + ptDelta(tot(d.cur), tot(d.prev), true) + '</td>' : '') + '</tr></table></div>' : '';
+  const edit = !!S.pt.editT && S.user.role === 'Admin', fac = ptFactor(per), tkey = u => +d.target || 0;
+  const seen = {}; ranked.forEach(u => { seen[u.user.toLowerCase()] = 1; });
+  (d.staff || []).forEach(s => { if (tkey(s.user) && !seen[s.user.toLowerCase()]) { seen[s.user.toLowerCase()] = 1; ranked.push({ user: s.user, branch: s.branch, n: 0, pts: 0 }); } });
+  ranked.sort((x, y) => y.pts - x.pts || x.user.localeCompare(y.user));
+  const anyT = !!(+d.target);
+  show($('#ptGrand'), ranked.length > 0);
+  const tcell = u => { const t = tkey(u.user); if (!anyT) return ''; if (!t) return '<td class="n text-muted">–</td><td class="n text-muted">–</td>';
+    const tp = Math.round(t * fac * 100) / 100, pc = tp ? Math.round(u.pts / tp * 100) : 0, col = pc >= 100 ? '#16a34a' : pc >= 70 ? '#f59e0b' : '#dc2626';
+    const pace = ptPace(per), pz = pace && S.pt.range === 'month' ? '<div class="small text-muted">pace ' + Math.round(pace * 100) + '%</div>' : '';
+    return '<td class="n">' + ptN(tp) + '</td><td style="min-width:96px"><div style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, pc) + '%;background:' + col + '"></i></div><b style="color:' + col + '">' + pc + '%</b>' + pz + '</td>'; };
+  const tHead = anyT ? '<th class="n">TARGET</th><th>% OF TARGET</th>' : '';
+  $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span class="d-flex align-items-center gap-1"><span class="small text-muted">Monthly target per staff</span><input type="number" min="0" max="100000" step="1" class="form-control form-control-sm pt-tin" value="' + (+d.target || '') + '" placeholder="0" style="width:90px"><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button><button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>' + (+d.target ? 'Target ' + ptN(+d.target) + ' / month' : 'Monthly target') + '</button>') : '') + '</div><div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
+    ranked.map((u, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(u.user) + '</b></td><td>' + esc(u.branch) + '</td><td class="n">' + u.n + '</td><td class="n"><b>' + ptN(u.pts) + '</b></td><td style="min-width:70px"><div class="rb-t" style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(u.pts / mxU * 100) + '%;background:#5b4bd5"></i></div></td>' + tcell(u) + (cmp ? '<td class="n">' + ptDelta(u.pts, prevU[u.user] || 0) + '</td>' : '') + '</tr>').join('') +
+    '<tr class="pt-gt"><td></td><td>GRAND TOTAL</td><td></td><td class="n">' + sum(ranked, u => u.n) + '</td><td class="n">' + ptN(tot(d.cur)) + '</td><td></td>' + (anyT ? '<td class="n">' + ptN(Math.round(sum(ranked, u => tkey(u.user)) * fac * 100) / 100) + '</td><td></td>' : '') + (cmp ? '<td class="n">' + ptDelta(tot(d.cur), tot(d.prev), true) + '</td>' : '') + '</tr></table></div>' : '';
   const lab = g => shortName(g.type) + (g.sub ? ' · ' + g.sub : '') + ' · ' + g.activity, az = S.pt.sort !== 'pts';
   const cmpG = az ? (x, y) => lab(x).localeCompare(lab(y)) || (x.res === y.res ? 0 : x.res === 'ok' ? -1 : 1) : (x, y) => y.pts - x.pts || y.n - x.n;
   const cols = cmp ? 7 : 6;
