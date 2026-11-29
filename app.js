@@ -401,7 +401,7 @@ function applyOrder(root, d) {
   root.classList.toggle('ordered', !!ord);
   const kids = Array.from(root.children).concat(Array.from($('.custom-wrap', root).children));
   kids.forEach(el => { el.style.order = ''; });
-  if (!ord) return;
+  if (!ord) { placeDev(root, d); return; }
   const pos = {}; ord.forEach((k, i) => { pos[k] = i; });
   const at = (k, dflt) => (k in pos ? pos[k] : dflt);
   Array.from(root.children).forEach((el, i) => {
@@ -410,10 +410,20 @@ function applyOrder(root, d) {
     else if (el.classList.contains('qc-wrap')) el.style.order = at('qc', 1000 + i);
     else if (el.classList.contains('stock-wrap')) el.style.order = at('stock', 1000 + i);
     else if (el.classList.contains('ret-wrap')) el.style.order = at('stock', 1000 + i) - 0.1;
-    else if (el.classList.contains('dev-wrap')) { const sk = ['serial', 'oldSn', 'newSn'].filter(k => lvl(d, k) > 0 && k in pos).map(k => pos[k]); el.style.order = sk.length ? Math.max(...sk) + 0.5 : 2000 + i; }      // more devices come right below the serial number box(es)
+    else if (el.classList.contains('dev-wrap')) el.style.order = 2000 + i;
     else if (!el.classList.contains('custom-wrap')) el.style.order = -1;        // head, activity, date stay on top
   });
   (d.custom || []).forEach((f, i) => { const el = $('.custom-wrap', root).children[i]; if (el) el.style.order = at('x:' + f.id, 1000 + i); });
+  placeDev(root, d);
+}
+/** "More devices" sits between the boxes each device has of its own and the shared boxes: right after the last Each box. */
+function placeDev(root, d) {
+  const w = $('.dev-wrap', root); if (!w || !d || !d.dev) return;
+  const ek = DEV_KEYS.filter(k => lvl(d, k) > 0 && devDe(d).includes(k)), kids = Array.from(root.children);
+  const els = kids.filter(el => el.dataset && ek.includes(el.dataset.fk)); if (!els.length) return;
+  const rank = el => el.style.order !== '' ? parseFloat(el.style.order) : kids.indexOf(el);
+  const last = els.reduce((m, el) => (rank(el) >= rank(m) ? el : m));
+  last.after(w); w.style.order = last.style.order;
 }
 /** The same admin order in the Edit window. */
 function applyOrderEdit(d) {
