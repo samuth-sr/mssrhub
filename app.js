@@ -23,6 +23,8 @@ const DEFAULT_CATALOG = [
 ];
 /* Box levels per activity: 0 = hidden, 1 = optional, 2 = must fill (red *). Same rules as the server. */
 const YN_KEYS = ['sim', 'standee'];      // Yes/No toggles under TID (default No): hidden or shown, never "must"
+const DEV_KEYS = ['merchant', 'mid', 'tid', 'sim', 'standee', 'serial', 'oldSn', 'newSn', 'business', 'btype', 'ptype', 'hours', 'group', 'zone', 'remarks', 'phone', 'tag', 'custom', 'items', 'ret'], DEV_DEF = ['merchant', 'mid', 'tid', 'serial', 'oldSn', 'newSn', 'ret'];      // boxes a device can have of its own (Each) or share with device 1 (Shared)
+const DEV_XK = ['business', 'btype', 'ptype', 'group', 'zone', 'remarks', 'phone', 'tag'], DEV_NAMES = { custom: 'Added fields', items: 'Items used', ret: 'Returned items' };
 const FIELD_KEYS = ['items', 'merchant', 'mid', 'tid', 'sim', 'standee', 'business', 'remarks', 'photo', 'phone', 'tag', 'btype', 'hours', 'group', 'serial', 'oldSn', 'newSn', 'location', 'ptype', 'commune', 'zone', 'province'];
 const FIELD_NAMES = { merchant: 'Merchant name', mid: 'MID', tid: 'TID', items: 'Items used', sim: 'SIM', standee: 'POS Standee', business: 'Business name', remarks: 'Remarks', photo: 'Photos', phone: 'Phone number', tag: 'Tag', btype: 'Business type', hours: 'Business hours', group: 'Group name', serial: 'Serial number', oldSn: 'Old S/N', newSn: 'New S/N', location: 'Location', ptype: 'Product type', commune: 'District', zone: 'Zone / Area', province: 'Province' };
 function legacyLevel(cat, a, k) {
@@ -566,8 +568,6 @@ function failDef(d) {
   return o;
 }
 /* ---- Other devices: one record can carry up to 20 devices, each with its own terminal name, MID, TID and serial number ---- */
-const DEV_KEYS = ['merchant', 'mid', 'tid', 'sim', 'standee', 'serial', 'oldSn', 'newSn', 'business', 'btype', 'ptype', 'hours', 'group', 'zone', 'remarks', 'phone', 'tag', 'custom', 'items', 'ret'], DEV_DEF = ['merchant', 'mid', 'tid', 'serial', 'oldSn', 'newSn', 'ret'];      // boxes a device can have of its own (Each) or share with device 1 (Shared)
-const DEV_XK = ['business', 'btype', 'ptype', 'group', 'zone', 'remarks', 'phone', 'tag'], DEV_NAMES = { custom: 'Added fields', items: 'Items used', ret: 'Returned items' };
 const devCf = d => ((d && d.custom) || []).filter(f => f.kind !== 'info' && f.kind !== 'scan' && !f.off);      // added fields a device card can show
 /** Can this box be set to Shared / Each for the activity? (only boxes the activity shows) */
 const devAvail = (d, k) => k === 'custom' ? devCf(d).length > 0 : k === 'items' ? !!(d && d.stock && !d.stock.free && lvl(d, 'items') > 0 && stkQtyItems(d).length) : k === 'ret' ? !!(d && d.ret && d.ret.on) : lvl(d, k) > 0;
@@ -4703,17 +4703,38 @@ function ptDelta(a, b, pct) {
   return '<span class="pt-' + (up ? 'up' : 'dn') + '">' + (up ? '▲ ' : '▼ ') + txt + '</span>';
 }
 function ptKey(g) { return [g.branch, g.user, g.type, g.sub, g.activity, g.res].join('\u0001'); }
-/** The target of one month, scaled to the period shown (this / last month = the month, quarter = 3 months, other periods = days / 30). */
-function ptFactor(per) { const r = S.pt.range; if (r === 'month' || r === 'lastmonth') return 1; if (r === 'quarter') return 3; const days = Math.round((new Date(per.cur.to + 'T00:00:00') - new Date(per.cur.from + 'T00:00:00')) / 864e5) + 1; return days / 30; }
+const ptMk = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+/** The target of the period shown: this / last month = that month's target, quarter = its 3 months, other periods = each month's target by the days that fall in it. */
+function ptTargetFor(per, d) {
+  const def = +d.target || 0, tm = d.targetM || {}, tOf = k => +tm[k] || def, r = S.pt.range, from = new Date(per.cur.from + 'T00:00:00'), to = new Date(per.cur.to + 'T00:00:00');
+  if (r === 'month' || r === 'lastmonth') return tOf(ptMk(from));
+  if (r === 'quarter') { let s = 0; for (let m = 0; m < 3; m++) s += tOf(ptMk(new Date(from.getFullYear(), from.getMonth() + m, 1))); return Math.round(s * 100) / 100; }
+  let s = 0;
+  for (let c = new Date(from.getFullYear(), from.getMonth(), 1); c <= to; c = new Date(c.getFullYear(), c.getMonth() + 1, 1)) {
+    const ms = c, me = new Date(c.getFullYear(), c.getMonth() + 1, 0), a0 = from > ms ? from : ms, b0 = to < me ? to : me, days = Math.round((b0 - a0) / 864e5) + 1;
+    if (days > 0) s += tOf(ptMk(c)) * days / me.getDate();
+  }
+  return Math.round(s * 100) / 100;
+}
+/** The admin's editor: the default target and a target for each month. */
+function ptTargetPanel(d) {
+  const tm = d.targetM || {}, t = new Date(), keys = new Set(Object.keys(tm).concat(S.pt.extraM || []));
+  for (let k = -1; k <= 3; k++) keys.add(ptMk(new Date(t.getFullYear(), t.getMonth() + k, 1)));
+  const cur = ptMk(t), names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '<div class="pt-tpanel mb-2 p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:10px"><div class="d-flex align-items-center gap-2 mb-2"><span class="small">Default target for any month</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tdef" style="width:90px" value="' + (+d.target || '') + '" placeholder="0"></div>' +
+    Array.from(keys).sort().map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + names[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + (k === cur ? ' <span class="chip active" style="padding:0 8px">this month</span>' : '') + '</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tm" data-m="' + k + '" style="width:90px" value="' + (tm[k] || '') + '" placeholder="' + (+d.target || 'default') + '"></div>').join('') +
+    '<div class="d-flex align-items-center gap-2 mt-2"><input type="month" class="form-control form-control-sm pt-tmnew" style="max-width:170px"><button type="button" class="btn btn-soft btn-sm pt-tmadd">+ Add month</button></div><div class="small text-muted mt-1">A month left empty uses the default.</div></div>';
+}
 /** This month only: how far through the month we are (the share of the target expected by today). */
 function ptPace(per) { const t = new Date(); return t.getDate() / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
 $('#ptGrand').addEventListener('click', async e => {
   if (e.target.closest('.pt-tedit')) { S.pt.editT = true; renderPoints(); return; }
-  if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; renderPoints(); return; }
+  if (e.target.closest('.pt-tmadd')) { const v = $('.pt-tmnew', $('#ptGrand')).value; if (/^\d{4}-\d{2}$/.test(v)) { const d0 = S.pt.data, def = +($('.pt-tdef', $('#ptGrand')).value || 0); d0.targetM = Object.assign({}, d0.targetM); $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) d0.targetM[i.dataset.m] = +i.value; }); d0.target = def; (S.pt.extraM = S.pt.extraM || []).push(v); renderPoints(); } return; }
+  if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; S.pt.extraM = []; loadPoints(); return; }
   const sv = e.target.closest('.pt-tsave'); if (!sv) return;
-  const n = +($('.pt-tin', $('#ptGrand')).value || 0);
+  const def = +($('.pt-tdef', $('#ptGrand')).value || 0), months = {}; $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) months[i.dataset.m] = +i.value; });
   busy(sv, true, 'Saving…');
-  try { await api('savePointTarget', S.token, n); S.pt.editT = false; toast('Monthly target saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
+  try { await api('savePointTarget', S.token, def, months); S.pt.editT = false; S.pt.extraM = []; toast('Monthly target saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
 });
 function renderPoints() {
   const d = S.pt.data, per = S.pt.per; if (!d) return;
@@ -4731,18 +4752,18 @@ function renderPoints() {
   const prevU = {}; (d.prev || []).forEach(g => { prevU[g.user] = (prevU[g.user] || 0) + g.pts; });
   const ranked = Object.keys(byU).map(k => byU[k]).sort((x, y) => y.pts - x.pts || x.user.localeCompare(y.user)), mxU = ranked.length ? Math.max(ranked[0].pts, 1) : 1;
   show($('#ptGrand'), ranked.length > 0);
-  const edit = !!S.pt.editT && S.user.role === 'Admin', fac = ptFactor(per), tkey = u => +d.target || 0;
+  const edit = !!S.pt.editT && S.user.role === 'Admin', fac = 1, tper = ptTargetFor(per, d), tkey = u => tper;
   const seen = {}; ranked.forEach(u => { seen[u.user.toLowerCase()] = 1; });
   (d.staff || []).forEach(s => { if (tkey(s.user) && !seen[s.user.toLowerCase()]) { seen[s.user.toLowerCase()] = 1; ranked.push({ user: s.user, branch: s.branch, n: 0, pts: 0 }); } });
   ranked.sort((x, y) => y.pts - x.pts || x.user.localeCompare(y.user));
-  const anyT = !!(+d.target);
+  const anyT = tper > 0;
   show($('#ptGrand'), ranked.length > 0);
   const tcell = u => { const t = tkey(u.user); if (!anyT) return ''; if (!t) return '<td class="n text-muted">–</td><td class="n text-muted">–</td>';
     const tp = Math.round(t * fac * 100) / 100, pc = tp ? Math.round(u.pts / tp * 100) : 0, col = pc >= 100 ? '#16a34a' : pc >= 70 ? '#f59e0b' : '#dc2626';
     const pace = ptPace(per), pz = pace && S.pt.range === 'month' ? '<div class="small text-muted">pace ' + Math.round(pace * 100) + '%</div>' : '';
     return '<td class="n">' + ptN(tp) + '</td><td style="min-width:96px"><div style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, pc) + '%;background:' + col + '"></i></div><b style="color:' + col + '">' + pc + '%</b>' + pz + '</td>'; };
   const tHead = anyT ? '<th class="n">TARGET</th><th>% OF TARGET</th>' : '';
-  $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span class="d-flex align-items-center gap-1"><span class="small text-muted">Monthly target per staff</span><input type="number" min="0" max="100000" step="1" class="form-control form-control-sm pt-tin" value="' + (+d.target || '') + '" placeholder="0" style="width:90px"><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button><button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>' + (+d.target ? 'Target ' + ptN(+d.target) + ' / month' : 'Monthly target') + '</button>') : '') + '</div><div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
+  $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button> <button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>Monthly targets</button>') : '') + '</div>' + (edit ? ptTargetPanel(d) : '') + '<div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
     ranked.map((u, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(u.user) + '</b></td><td>' + esc(u.branch) + '</td><td class="n">' + u.n + '</td><td class="n"><b>' + ptN(u.pts) + '</b></td><td style="min-width:70px"><div class="rb-t" style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(u.pts / mxU * 100) + '%;background:#5b4bd5"></i></div></td>' + tcell(u) + (cmp ? '<td class="n">' + ptDelta(u.pts, prevU[u.user] || 0) + '</td>' : '') + '</tr>').join('') +
     '<tr class="pt-gt"><td></td><td>GRAND TOTAL</td><td></td><td class="n">' + sum(ranked, u => u.n) + '</td><td class="n">' + ptN(tot(d.cur)) + '</td><td></td>' + (anyT ? '<td class="n">' + ptN(Math.round(sum(ranked, u => tkey(u.user)) * fac * 100) / 100) + '</td><td></td>' : '') + (cmp ? '<td class="n">' + ptDelta(tot(d.cur), tot(d.prev), true) + '</td>' : '') + '</tr></table></div>' : '';
   const lab = g => shortName(g.type) + (g.sub ? ' · ' + g.sub : '') + ' · ' + g.activity, az = S.pt.sort !== 'pts';
