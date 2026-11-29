@@ -410,7 +410,7 @@ function applyOrder(root, d) {
     else if (el.classList.contains('qc-wrap')) el.style.order = at('qc', 1000 + i);
     else if (el.classList.contains('stock-wrap')) el.style.order = at('stock', 1000 + i);
     else if (el.classList.contains('ret-wrap')) el.style.order = at('stock', 1000 + i) - 0.1;
-    else if (el.classList.contains('dev-wrap')) el.style.order = 2000 + i;      // other devices and accessories come after the boxes
+    else if (el.classList.contains('dev-wrap')) { const sk = ['serial', 'oldSn', 'newSn'].filter(k => lvl(d, k) > 0 && k in pos).map(k => pos[k]); el.style.order = sk.length ? Math.max(...sk) + 0.5 : 2000 + i; }      // more devices come right below the serial number box(es)
     else if (!el.classList.contains('custom-wrap')) el.style.order = -1;        // head, activity, date stay on top
   });
   (d.custom || []).forEach((f, i) => { const el = $('.custom-wrap', root).children[i]; if (el) el.style.order = at('x:' + f.id, 1000 + i); });
@@ -1163,6 +1163,7 @@ function addMerchant() {
     '<div class="mb-3 hidden" data-fk="serial"><label class="form-label">Serial number <span class="rq hidden">*</span></label><div class="input-group"><input class="form-control f-serial" autocapitalize="characters" autocomplete="off"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' +
     '<div class="mb-3 hidden" data-fk="oldSn"><label class="form-label">Old S/N <span class="rq hidden">*</span></label><div class="input-group"><input class="form-control f-old" autocapitalize="characters" autocomplete="off"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' +
     '<div class="mb-3 hidden" data-fk="newSn"><label class="form-label">New S/N <span class="rq hidden">*</span></label><div class="input-group"><input class="form-control f-new" autocapitalize="characters" autocomplete="off"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' +
+    '<div class="dev-wrap hidden mb-3"></div>' +
     '<div class="mb-3 hidden" data-fk="btype"><label class="form-label">Business type <span class="rq hidden">*</span></label><input class="form-control f-btype mb-2" maxlength="60" autocomplete="off" placeholder="Type, or tap one below">' +
       '<div class="chips btype-chips"></div></div>' +
     '<div class="mb-3 hidden" data-fk="ptype"><label class="form-label">Product type <span class="rq hidden">*</span></label><input type="hidden" class="f-ptype" maxlength="120"><div class="chips ptype-chips"></div></div>' +
@@ -1176,7 +1177,6 @@ function addMerchant() {
       '<div class="progress qc-bar mt-2"><div class="progress-bar" style="width:0%"></div></div><div class="small text-muted qc-sum mt-1">Set the quantity, then scan every QR.</div>' +
       '<button type="button" class="btn btn-primary w-100 mt-2 qc-scan"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</button><div class="qc-list mt-2"></div></div>' +
     '<div class="custom-wrap hidden"></div>' +
-    '<div class="dev-wrap hidden mb-3"></div>' +
     '<div class="ret-wrap acc-wrap hidden mb-3"></div>' +
     '<div class="stock-wrap hidden mb-3"></div>' +
     '<div class="mb-3 hidden" data-fk="remarks"><label class="form-label">Remarks <span class="rq hidden">*</span></label><textarea class="form-control f-rem" rows="2"></textarea></div>' +

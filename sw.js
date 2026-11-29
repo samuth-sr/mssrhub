@@ -1,6 +1,6 @@
 // Installation Tracker service worker: lets the app install and open fast. API calls are never cached.
-const CACHE = 'it-tracker-v1771';
-const SHELL = ['./', 'index.html', 'style.css?v=1771', 'app.js?v=1771', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'it-tracker-v1773';
+const SHELL = ['./', 'index.html', 'style.css?v=1773', 'app.js?v=1773', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
