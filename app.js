@@ -51,6 +51,7 @@ function normAct(cat, a) {
   const o = { n: a.n }; if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
   { const sl = Array.isArray(a.subs) ? a.subs.map(String) : (a.sub ? [String(a.sub)] : []), su = sl.filter((x, i) => sl.indexOf(x) === i); if (su.length && !(su.length === 1 && su[0] === '')) o.subs = su; }      // sub categories it appears under ('' = also stand-alone)
   if (+a.minPh > 0) o.minPh = Math.min(MAX_PHOTOS, Math.floor(+a.minPh));
+  if (a.bulk === true) o.bulk = true;      // bulk KPI log: not on the New tab, logged from the Points tab
   if (a.dev === true) { o.dev = true; o.devMax = Math.max(2, Math.min(10, Math.floor(+a.devMax) || 10)); if (Array.isArray(a.de)) o.de = DEV_KEYS.filter(k => a.de.includes(k)); if (a.devPts === 'fixed' && +a.ptMulti > 0) { o.devPts = 'fixed'; o.ptMulti = Math.min(10000, Math.round(+a.ptMulti * 100) / 100); } }      // Multiple devices
   o.f = {}; FIELD_KEYS.forEach(k => { const v = a.f ? Number(a.f[k]) : NaN; o.f[k] = (v === 0 || v === 1 || v === 2) ? v : legacyLevel(cat, a, k); if (YN_KEYS.includes(k)) o.f[k] = o.f[k] ? 1 : 0; });
   if (o.minPh && !o.f.photo) o.f.photo = 1;
@@ -154,7 +155,7 @@ function setCatalog(c) {
 /** Rebuilds a card's activity buttons for the current tab (keeps the choice if still valid). */
 /** Linked mode: once an activity is linked to a sub category, each sub category (and "General") shows only its own activities. */
 function isLinked(t) { return !!(t && t.subs && t.subs.length && t.acts.some(a => a.subs && a.subs.some(Boolean))); }
-const actsFor = type => { const t = typeDef(type); return !t ? [] : isLinked(t) ? t.acts.filter(a => actSubs(a).includes(S.sub || '')).map(a => a.n) : t.acts.map(a => a.n); };
+const actsFor = type => { const t = typeDef(type); return !t ? [] : isLinked(t) ? t.acts.filter(a => !a.bulk && actSubs(a).includes(S.sub || '')).map(a => a.n) : t.acts.filter(a => !a.bulk).map(a => a.n); };      // a bulk KPI activity is not on the New tab
 const actKey = () => curType + (isLinked(typeDef(curType)) ? '|' + (S.sub || '') : '');
 /* Activity picker: the 3 most recently used activities as chips + "More activities" (searchable list); short lists show every chip. */
 const ACT_USE = (() => { try { return JSON.parse(localStorage.getItem('it_act_use') || '{}') || {}; } catch (e) { return {}; } })();
@@ -584,12 +585,15 @@ function renderDevs(card, d, nosync) {
   if (!nosync) devSync(card); card.devs = card.devs || [];
   const dd = card.res === 'fail' && d.res && d.res.on ? failDef(d) : d, L0 = k => lvl(dd, k), L = k => devDe(d).includes(k) ? L0(k) : 0, EC = k => devDe(d).includes(k) && devAvail(dd, k), max = devMaxOf(d), star = k => L(k) === 2 ? ' <span class="rq">*</span>' : '';
   const retOn = !!(d.ret && d.ret.on) && card.res !== 'fail' && devDe(d).includes('ret');
+  const firstQ = ['merchant', 'mid', 'tid'].find(k => L(k) > 0);      // the small Scan / Upload QR buttons sit beside the first QR-related box, as on device 1
+  const qTools = '<span class="qr-tools d-inline-flex gap-1 flex-none"><button type="button" class="btn btn-soft btn-xs dv-scan"><i class="bi bi-qr-code-scan me-1"></i>Scan QR</button><button type="button" class="btn btn-soft btn-xs dv-up"><i class="bi bi-image me-1"></i>Upload QR</button></span>';
+  const lblQ = (k, name, input) => L(k) ? '<div class="mb-2"><div class="d-flex justify-content-between align-items-end gap-2 mb-1 lbl-row"><label class="form-label mb-0">' + name + star(k) + '</label>' + (k === firstQ ? '<span class="qr-slot">' + qTools + '</span>' : '') + '</div>' + input + '</div>' : '';
   const row = (v, i) => { v.ret = v.ret || {};
     return '<div class="dev-row" data-i="' + i + '"><div class="d-flex justify-content-between align-items-center mb-1"><b class="small">Device ' + (i + 2) + '</b><button type="button" class="btn btn-sm btn-outline-danger border-0 dv-del" aria-label="Remove device"><i class="bi bi-x-lg"></i></button></div>' +
-    ((L('merchant') || L('mid') || L('tid')) ? '<button type="button" class="btn btn-soft btn-sm w-100 mb-2 dv-scan"><i class="bi bi-qr-code-scan me-1"></i>Scan KHQR (fills name, MID, TID)</button>' : '') +
-    (L('merchant') ? '<div class="mb-2"><label class="form-label">Terminal name' + star('merchant') + '</label><input class="form-control dv-name" maxlength="120" autocomplete="off" value="' + esc(v.name || '') + '"></div>' : '') +
-    (L('mid') ? '<div class="mb-2"><label class="form-label">MID' + star('mid') + '</label><input class="form-control dv-mid" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(v.mid || '') + '"></div>' : '') +
-    (L('tid') ? '<div class="mb-2"><label class="form-label">TID' + star('tid') + '</label><input class="form-control dv-tid" maxlength="30" autocomplete="off" value="' + esc(v.tid || '') + '"></div>' : '') +
+    lblQ('merchant', 'Terminal name', '<input class="form-control dv-name" maxlength="120" autocomplete="off" value="' + esc(v.name || '') + '">') +
+    lblQ('mid', 'MID', '<input class="form-control dv-mid" inputmode="numeric" maxlength="20" autocomplete="off" value="' + esc(v.mid || '') + '">') +
+    lblQ('tid', 'TID', '<input class="form-control dv-tid" maxlength="30" autocomplete="off" value="' + esc(v.tid || '') + '">') +
+    (firstQ ? '<input type="file" accept="image/*" class="dv-qrfile hidden">' : '') +
     ['sim', 'standee'].map(k => L(k) ? '<div class="yn-row mb-2' + ((v.yn || {})[k] ? ' on' : '') + '"><label class="form-check-label">' + FIELD_NAMES[k] + '</label><div class="form-check form-switch m-0"><input class="form-check-input dv-yn" data-k="' + k + '" type="checkbox" role="switch" aria-label="' + FIELD_NAMES[k] + '"' + ((v.yn || {})[k] ? ' checked' : '') + '><span class="yn-t small fw-semibold">' + ((v.yn || {})[k] ? 'Yes' : 'No') + '</span></div></div>' : '').join('') +
     (L('serial') ? '<div class="mb-1"><label class="form-label">Serial number' + star('serial') + '</label><div class="input-group"><input class="form-control dv-sn" autocapitalize="characters" autocomplete="off" value="' + esc(v.sn || '') + '"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' : '') +
     (L('oldSn') ? '<div class="mb-2"><label class="form-label">Old S/N' + star('oldSn') + '</label><div class="input-group"><input class="form-control dv-old" autocapitalize="characters" autocomplete="off" value="' + esc(v.old || '') + '"><button type="button" class="btn btn-soft btn-sn" aria-label="Scan barcode"><i class="bi bi-upc-scan"></i></button></div></div>' : '') +
@@ -607,8 +611,10 @@ function renderDevs(card, d, nosync) {
 }
 function devWire(card) {
   const w = $('.dev-wrap', card.el), cur = () => { const a = $('.f-act', card.el).value; return a ? effDef(curType, a, S.sub || '') : null; };
+  w.addEventListener('change', async e => { const f = e.target.closest('.dv-qrfile'); if (f) { const row = f.closest('.dev-row'); await decodeFile({ dev: row }, f.files[0], $('.dv-up', row)); f.value = ''; } });
   w.addEventListener('click', e => {
     if (e.target.closest('.dv-add')) { devSync(card); card.devs.push({}); renderDevs(card, cur(), true); const r = $$('.dev-row', card.el).pop(); const f = r && $('input', r); if (f) f.focus(); return; }
+    const up = e.target.closest('.dv-up'); if (up) { const f = $('.dv-qrfile', up.closest('.dev-row')); if (f) f.click(); return; }
     const sc = e.target.closest('.dv-scan'); if (sc) { S.qcCard = null; S.scanTarget = { dev: sc.closest('.dev-row') }; S.snInput = null; scanMode(false); scanModal.show(); return; }
     const rb = e.target.closest('.acc-b');
     if (rb) { devSync(card); const r = rb.closest('.dev-row'), v = card.devs[+r.dataset.i]; v.ret = v.ret || {}; v.ret[rb.closest('.acc-row').dataset.n] = rb.dataset.s; $$('.acc-b', rb.parentNode).forEach(x => { x.className = 'acc-b' + (x === rb ? ' on-' + x.dataset.s : ''); }); return; }
@@ -737,6 +743,7 @@ function setType(t) {
   try { localStorage.setItem('it_type', t); } catch (e) {}
   $$('#typeTabs button').forEach(b => b.classList.toggle('active', b.dataset.type === t));
   $$('.ty').forEach(el => { el.textContent = t; });
+  try { paintSummary(); } catch (e) {}
   fillSubs(); S.cards.forEach(applyType);
   const sb = $('#submitBtn');
   if (sb && !sb.disabled) sb.innerHTML = '<i class="bi bi-send me-1"></i>Submit ' + t + ' records';
@@ -894,7 +901,7 @@ function switchTab(name) {
   if (name === 'records') { loadRecords(); loadTeam(); }
   if (name === 'map') mapTabOpen();
   if (name === 'stock') loadStock();
-  if (name === 'points') loadPoints();
+  if (name === 'points') { bkBtn(); loadPoints(); }
   if (name === 'tasks') loadTasks();
   if (name === 'users') { loadUsers(); renderCatSummary(); loadTemplate(); loadCols(); loadArch(); api('getEditRules', S.token).then(r => { S.gRules = r; paintRules(); }).catch(() => {}); }
   deskPaint(name);
@@ -905,15 +912,41 @@ $$('.bottom-nav button').forEach(b => b.addEventListener('click', () => switchTa
 async function loadSummary() {
   try {
     const s = await api('getSummary', S.token);
-    $('#sumLabel').textContent = s.isAdmin ? 'Total activities today' : 'Your activities today';
-    $('#sumNum').textContent = s.today;
-    $('#sumTotal').textContent = s.total;
-    const bt = s.byType || [];
-    $('#sumBreak').innerHTML = bt.map(t => '<span class="sum-cat' + (t.count ? ' on' : '') + '">' + esc(shortName(t.type)) + ' <b>' + t.count + '</b></span>').join('');
-    show($('#sumBreak'), bt.length > 0);
-    if (s.isSup) $('#sumLabel').textContent = 'Activities today · branch ' + (s.branch || '');
+    S.sum = s; paintSummary();
     S.pending = s.pending || 0; paintPending();
   } catch (e) { /* non-fatal */ }
+}
+/** The compact card: points this month against the target, today / month / all time, today's counts by category, and the chosen category's activities (counts only). */
+function paintSummary() {
+  const s = S.sum; if (!s) return;
+  const m = s.month, sp = '<span class="sp">·</span>', n2 = v => String(Math.round((+v || 0) * 100) / 100), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const scope = s.isSup ? 'Branch ' + (s.branch || '') + ' today' : s.isAdmin ? 'All staff today' : 'Today';
+  if (m) {
+    const mn = MN[(+m.ym.slice(5, 7) || 1) - 1];
+    $('#sumPtLab').textContent = 'Your points · ' + mn;
+    $('#sumPts').textContent = n2(m.pts);
+    $('#sumTgt').textContent = m.target ? '/ ' + n2(m.target) : 'pts';
+    const has = m.target > 0, pct = has ? Math.min(100, Math.round(m.pts / m.target * 100)) : 0, exp = has ? m.target * m.dom / m.dim : 0, diff = has ? Math.round(m.pts - exp) : 0, left = m.dim - m.dom;
+    show($('#sumBar'), has); show($('#sumSub'), has); show($('#sumPace'), has);
+    if (has) {
+      $('#sumFill').style.width = pct + '%'; $('#sumTick').style.left = Math.min(99, Math.round(m.dom / m.dim * 100)) + '%';
+      $('#sumPct').textContent = Math.round(m.pts / m.target * 100) + '%';
+      $('#sumLeft').textContent = (m.pts >= m.target ? 'Target reached' : n2(m.target - m.pts) + ' to go') + ' · ' + (left ? left + (left > 1 ? ' days' : ' day') + ' left' : 'last day');
+      const pl = $('#sumPace'); pl.classList.toggle('g', diff >= 0); pl.textContent = diff >= 0 ? (diff ? diff + ' ahead of pace' : 'On pace') : Math.abs(diff) + ' behind pace';
+    }
+  } else { $('#sumPtLab').textContent = 'Points'; $('#sumPts').textContent = '–'; $('#sumTgt').textContent = ''; show($('#sumBar'), false); show($('#sumSub'), false); show($('#sumPace'), false); }
+  $('#sumL1').innerHTML = scope + ' <b>' + s.today + '</b>' + (m ? sp + 'Month <b>' + m.n + '</b>' : '') + sp + 'All <b>' + s.total + '</b>';
+  const bt = s.byType || [];
+  $('#sumL2').innerHTML = bt.map(t => esc(shortName(t.type)) + ' <i' + (t.count ? '' : ' style="color:var(--muted)"') + '>' + t.count + '</i>').join(sp);
+  show($('#sumL2'), bt.length > 0);
+  const c = m && m.byType && m.byType[curType], l3 = $('#sumL3');
+  if (m && TYPES.includes(curType)) {
+    let h = '<b>' + esc(shortName(curType)) + '</b> · this month ' + (c ? '<b>' + c.n + '</b>' : '<b>0</b>');
+    if (c && c.nToday) h += sp + 'today <b>' + c.nToday + '</b>';
+    const acts = c ? Object.keys(c.acts).sort((x, y) => c.acts[y] - c.acts[x]) : [];
+    if (acts.length) h += '<br>' + acts.map(k => esc(k) + ' <i>' + c.acts[k] + '</i>').join('<span class="sp">|</span>');
+    l3.innerHTML = h; show(l3, true);
+  } else show(l3, false);
 }
 
 /* ============================ KHQR parsing ============================ */
@@ -949,6 +982,7 @@ function setQRFields(card, name, mid, tid) {
   refreshMidLabel(m, curType); autoTid(card.el);
 }
 function markNoQR(card) {
+  if (!card || !card.el) return;      // an other-device row has no placeholder boxes to mark
   $('.f-name', card.el).value = NOQR;
   $('.f-mid', card.el).value = NOQR;
 }
@@ -1148,9 +1182,9 @@ function scaledDataUrl(img, maxSide) {
   ctx.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/png');
 }
-async function decodeFile(card, file) {
+async function decodeFile(card, file, btnEl) {
   if (!file) return;
-  const btn = $('.btn-upload', card.el);
+  const btn = btnEl || $('.btn-upload', card.el);
   busy(btn, true, 'Reading…');
   let text = null, loaded = null;
   const deadline = Date.now() + 5000;      // never wait more than 5 seconds for a QR picture
@@ -3063,7 +3097,8 @@ function ceActPanel(t, ti, a, ai) {
       '<div class="input-group input-group-sm"><input class="form-control a-gvin" maxlength="40" placeholder="Or type a name (record only), e.g. AC Power Cable"><button type="button" class="btn btn-soft a-gvadd">Add</button></div>' +
       '<div class="text-muted mt-2">Record only = only written on the record (for sets that go with the POS / SB). Stock = 1 is also cut from Stock. Nothing is given when the result is Unsuccessful.</div></div>' : '') +
     (a.vt && a.vt.on ? '<div class="ce-dev small"><div class="ce-lab">VISIT TYPES AND POINTS <span class="fw-normal text-muted">(blank points = the activity\'s normal points)</span></div><div class="d-flex align-items-center gap-2 mb-2"><span class="text-muted">Box name (form and Telegram)</span><input class="form-control form-control-sm a-vtname" maxlength="30" placeholder="Visit type" value="' + esc(a.vt.name || '') + '"></div>' + (a.vt.o || []).map((x, k) => '<div class="row g-2 align-items-end mb-1" data-vk="' + k + '"><div class="col-5"><div class="text-muted">Name</div><input class="form-control form-control-sm a-vtn" maxlength="30" value="' + esc(x.n) + '"></div><div class="col-3"><div class="text-muted">Successful</div><input class="form-control form-control-sm a-vtp" type="number" min="0" step="0.5" value="' + (x.p || '') + '"></div><div class="col-3"><div class="text-muted">Unsuccessful</div><input class="form-control form-control-sm a-vtf" type="number" min="0" step="0.5" value="' + (x.pf || '') + '"></div><div class="col-1">' + ((a.vt.o || []).length > 2 ? '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-vtdel" aria-label="Remove"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>').join('') + ((a.vt.o || []).length < 4 ? '<button type="button" class="btn btn-soft btn-sm mt-1 a-vtadd"><i class="bi bi-plus-lg me-1"></i>Add visit type</button>' : '') + '</div>' : '') +
-    '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div><div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div></div>' +
+    '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div><div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div>' +
+      '<div class="d-flex align-items-center gap-2 mt-2"><button type="button" class="chip a-bulk' + (a.bulk ? ' active' : '') + '">Bulk KPI log</button><span class="small text-muted">' + (a.bulk ? 'On: hidden from the New tab. Staff log it from the Points tab (one merchant per line).' : 'Off: normal activity on the New tab.') + '</span></div></div>' +
     (a.dev ? '<div class="ce-dev small"><div class="ce-lab">MULTIPLE DEVICES</div><div class="d-flex align-items-center gap-2 mb-2"><span>Most devices in one submit</span><input class="form-control form-control-sm a-devmax" type="number" min="2" max="10" style="width:80px" value="' + (a.devMax || 10) + '"></div><div class="small text-muted fw-bold">POINTS WHEN MORE THAN ONE DEVICE</div><span class="fl-seg mb-1">' + [['', 'Main point × devices'], ['fixed', 'One point for the whole activity']].map(p => '<button type="button" class="a-devpts' + ((a.devPts || '') === p[0] ? ' active' : '') + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span>' + (a.devPts === 'fixed' ? '<div class="d-flex align-items-center gap-2"><span>Points for the whole activity</span><input class="form-control form-control-sm a-ptm" type="number" min="0" max="10000" step="0.5" style="width:90px" value="' + (a.ptMulti || '') + '"></div>' : '') + '<div class="text-muted mt-1">One device always earns the activity\'s normal point.</div><div class="small text-muted fw-bold mt-2">FIELDS: SHARED WITH DEVICE 1, OR EACH DEVICE HAS ITS OWN</div>' + DEV_KEYS.filter(k => devAvail(a, k)).map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + esc(FIELD_NAMES[k] || DEV_NAMES[k]) + '</span><span class="fl-seg">' + [[0, 'Shared'], [1, 'Each']].map(p => '<button type="button" class="a-de' + ((devDe(a).includes(k) ? 1 : 0) === p[0] ? ' active' : '') + '" data-k="' + k + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span></div>').join('') + '<div class="text-muted mt-1">Photos, location, date and all other boxes are always shared.</div></div>' : '') +
     (a.res && a.res.on ? '<div class="ce-res"><div class="ce-lab">UNSUCCESSFUL REASONS <span class="fw-normal text-muted">(one per line; staff choose one)</span></div><textarea class="form-control form-control-sm a-resr" rows="5" maxlength="1500">' + esc((a.res.r || []).join('\n')) + '</textarea><div class="chips mt-2"><button type="button" class="chip a-res-o' + (a.res.o !== false ? ' active' : '') + '">Allow “Other” with a note</button></div>' + resBoxRows(a) + '<div class="small text-muted mt-1">Serial number and stock boxes are always skipped, and no stock is taken, when a record is Unsuccessful.</div></div>' : '') +
     ((t.subs || []).length ? '<div class="mt-2"><div class="small">Appears under <span class="text-muted">(tap to add or remove; the box rules of each sub category apply there)</span></div><div class="chips mt-1 a-subs">' + t.subs.filter(s => s.n).map(s => ({ n: s.n, name: s.n })).map(o => '<button type="button" class="chip a-subchip' + (actSubs(a).includes(o.n) ? ' active' : '') + '" data-s="' + esc(o.n) + '">' + esc(o.name) + '</button>').join('') + '</div></div>' : '') +
@@ -3250,6 +3285,7 @@ $('#catList').addEventListener('click', e => {
   else if (e.target.closest('.a-vtadd')) { const a = t.acts[ai]; a.vt.o.push({ n: 'Visit type ' + (a.vt.o.length + 1) }); renderCatEditor(); }
   else if (e.target.closest('.a-vtdel')) { t.acts[ai].vt.o.splice(+e.target.closest('[data-vk]').dataset.vk, 1); renderCatEditor(); }
   else if (e.target.closest('.a-de')) { const a = t.acts[ai], b = e.target.closest('.a-de'), cur = devDe(a).slice(); a.de = b.dataset.v === '1' ? cur.filter(k => k !== b.dataset.k).concat(b.dataset.k) : cur.filter(k => k !== b.dataset.k); renderCatEditor(); }
+  else if (e.target.closest('.a-bulk')) { const a = t.acts[ai]; if (a.bulk) delete a.bulk; else a.bulk = true; renderCatEditor(); }
   else if (e.target.closest('.a-devpts')) { const a = t.acts[ai]; a.devPts = e.target.closest('.a-devpts').dataset.v || ''; renderCatEditor(); }
   else if (e.target.closest('.a-flag')) { const f = e.target.closest('.a-flag').dataset.f; if (f === 'qrchk') t.acts[ai].qrchk = !qcEff(t.name, t.acts[ai], ''); else t.acts[ai][f] = !t.acts[ai][f]; renderCatEditor(); }
   else if (e.target.closest('.a-lv')) {
@@ -4048,22 +4084,63 @@ emojiPal.addEventListener('click', e => {
 async function loadLabels() {
   try {
     const r = await api('getTgLabels', S.token);
-    const cp = (k, on) => '<button type="button" class="chip lbl-c' + (on ? ' active' : '') + '" title="Telegram copies the value when it is tapped">Copy</button>';
+    const MK = [['', 'Mask: Off'], ['l2', 'Last 2'], ['l3', 'Last 3'], ['l4', 'Last 4'], ['l5', 'Last 5'], ['l6', 'Last 6'], ['f2', 'First 2'], ['f3', 'First 3'], ['f4', 'First 4'], ['fl2', 'First 2 + Last 2'], ['fl3', 'First 3 + Last 3']];
+    const cp = (k, on, m) => '<button type="button" class="chip lbl-c' + (on ? ' active' : '') + '" title="Telegram copies the value when it is tapped">Copy</button><select class="form-select form-select-sm lbl-m' + (m ? ' on' : '') + '" style="width:auto;max-width:150px" title="Hide part of the value in the Telegram message as ***">' + MK.map(o => '<option value="' + o[0] + '"' + (o[0] === (m || '') ? ' selected' : '') + '>' + (o[0] ? 'Mask: ' : '') + o[1] + '</option>').join('') + '</select>';
     $('#lblList').innerHTML = r.lines.map(l => '<div class="lbl-row" data-k="' + esc(l.key) + '"><input class="form-control form-control-sm lbl-i ic-in" maxlength="4" value="' + esc(l.icon) + '" data-def="' + esc(l.defIcon) + '">' +
-      (l.iconOnly ? '<span class="small flex-grow-1">' + esc(l.label) + '</span>' : '<input class="form-control form-control-sm lbl-l flex-grow-1" maxlength="30" value="' + esc(l.label) + '" data-def="' + esc(l.defLabel) + '">') + (l.canCopy ? cp(l.key, l.copy) : '') + '</div>').join('') +
-      ((r.fields || []).length ? '<div class="small fw-semibold mt-3 mb-1">Added fields <span class="text-muted fw-normal">(show the value as tap to copy)</span></div>' + r.fields.map(f => '<div class="lbl-row lbl-fld" data-k="' + esc(f.key) + '"><span class="small flex-grow-1">' + esc(f.label) + '</span>' + cp(f.key, f.copy) + '</div>').join('') : '');
+      (l.iconOnly ? '<span class="small flex-grow-1">' + esc(l.label) + '</span>' : '<input class="form-control form-control-sm lbl-l flex-grow-1" maxlength="30" value="' + esc(l.label) + '" data-def="' + esc(l.defLabel) + '">') + (l.canCopy ? cp(l.key, l.copy, l.mask) : '') + '</div>').join('') +
+      ((r.fields || []).length ? '<div class="small fw-semibold mt-3 mb-1">Added fields <span class="text-muted fw-normal">(tap to copy, or hide part of the value as ***)</span></div>' + r.fields.map(f => '<div class="lbl-row lbl-fld" data-k="' + esc(f.key) + '"><span class="small flex-grow-1">' + esc(f.label) + '</span>' + cp(f.key, f.copy, f.mask) + '</div>').join('') : '');
   } catch (e) { $('#lblMsg').textContent = e.message; show($('#lblMsg'), true); }
 }
 $('#lblList').addEventListener('click', e => { const b = e.target.closest('.lbl-c'); if (b) b.classList.toggle('active'); });
 $('#lblSave').addEventListener('click', async () => {
-  const map = {}; $$('#lblList .lbl-row').forEach(r => { const i = $('.lbl-i', r), l = $('.lbl-l', r), c = $('.lbl-c', r); map[r.dataset.k] = { i: i ? i.value.trim() : '', l: l ? l.value.trim() : '', c: !!(c && c.classList.contains('active')) }; });
+  const map = {}; $$('#lblList .lbl-row').forEach(r => { const i = $('.lbl-i', r), l = $('.lbl-l', r), c = $('.lbl-c', r), mm = $('.lbl-m', r); map[r.dataset.k] = { i: i ? i.value.trim() : '', l: l ? l.value.trim() : '', c: !!(c && c.classList.contains('active')), m: mm ? mm.value : '' }; });
   busy($('#lblSave'), true, 'Saving…');
-  try { await api('saveTgLabels', S.token, map); toast('Telegram icons, titles and copy values saved.', 'success'); await loadLabels(); tplPreview(); } catch (e) { toast(e.message, 'danger'); }
+  try { await api('saveTgLabels', S.token, map); toast('Telegram icons, titles, copy and mask saved.', 'success'); await loadLabels(); tplPreview(); } catch (e) { toast(e.message, 'danger'); }
   busy($('#lblSave'), false);
 });
 $('#lblReset').addEventListener('click', async () => {
   if (!confirm('Go back to the built-in icons and titles?')) return;
   try { await api('saveTgLabels', S.token, {}); toast('Back to the built-in icons and titles.', 'success'); await loadLabels(); tplPreview(); } catch (e) { toast(e.message, 'danger'); }
+});
+
+
+/* ============================ Bulk KPI log (Points tab) ============================ */
+const bkModal = new bootstrap.Modal($('#bkModal'));
+const bkTypes = () => (CATALOG || []).filter(t => t.acts.some(a => a.bulk));
+function bkBtn() { show($('#ptBulkBtn'), bkTypes().length > 0); }
+function bkParse(txt) {
+  return String(txt || '').split(/\r?\n/).filter(l => l.trim()).map(l => { const c = (l.indexOf('\t') >= 0 ? l.split('\t') : l.split(/[;,]/)).map(x => x.trim()); return { mid: (c[0] || '').replace(/\s+/g, ''), merchant: c.slice(1).join(' ').trim() }; });
+}
+function bkActs() { const t = typeDef($('#bkType').value); return t ? t.acts.filter(a => a.bulk) : []; }
+function bkPaint() {
+  const n = bkParse($('#bkText').value).length, a = bkActs().find(x => x.n === $('#bkAct').value), pt = a && a.pt ? a.pt : 0;
+  $('#bkCount').textContent = n ? n + (n === 1 ? ' line' : ' lines') + (n > 100 ? ' (max 100)' : '') : '';
+  $('#bkPts').textContent = n && pt ? n + ' × ' + pt + ' = ' + Math.round(n * pt * 100) / 100 + ' pts' : (n ? 'This activity has no points set.' : '');
+}
+function bkFillActs() { $('#bkAct').innerHTML = bkActs().map(a => '<option value="' + esc(a.n) + '">' + esc(a.n) + '</option>').join(''); bkPaint(); }
+function bkOpen() {
+  const ts = bkTypes(); if (!ts.length) return;
+  $('#bkType').innerHTML = ts.map(t => '<option value="' + esc(t.name) + '">' + esc(t.name) + '</option>').join('');
+  const wide = S.user && (S.user.role === 'Admin' || S.user.role === 'Supervisor'), st = (S.pt.data && S.pt.data.staff) || [];
+  show($('#bkStaffWrap'), wide);
+  if (wide) $('#bkStaff').innerHTML = st.map(x => '<option value="' + esc(x.user) + '"' + (x.user === S.user.username ? ' selected' : '') + '>' + esc(x.user) + (x.branch && x.branch !== '(none)' ? ' · ' + esc(x.branch) : '') + '</option>').join('');
+  const d = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); $('#bkDate').max = d; if (!$('#bkDate').value) $('#bkDate').value = d;
+  $('#bkMsg').textContent = ''; bkFillActs(); bkModal.show();
+}
+$('#ptBulkBtn').addEventListener('click', bkOpen);
+$('#bkType').addEventListener('change', bkFillActs); $('#bkAct').addEventListener('change', bkPaint); $('#bkText').addEventListener('input', bkPaint);
+$('#bkSave').addEventListener('click', async () => {
+  const msg = $('#bkMsg'), btn = $('#bkSave'); msg.className = 'small mt-2 text-danger'; msg.textContent = '';
+  const rows = bkParse($('#bkText').value);
+  if (!rows.length) { msg.textContent = 'Add at least one line.'; return; }
+  if (rows.length > 100) { msg.textContent = 'At most 100 lines at a time.'; return; }
+  busy(btn, true, 'Saving…');
+  try {
+    const r = await api('logBulkKpi', S.token, { staff: $('#bkStaffWrap').classList.contains('hidden') ? '' : $('#bkStaff').value, type: $('#bkType').value, activity: $('#bkAct').value, date: $('#bkDate').value, rows });
+    if (r.errors && r.errors.length) msg.innerHTML = '<b>Nothing was saved. Please fix:</b><br>' + r.errors.map(esc).join('<br>');
+    else { bkModal.hide(); toast(r.saved + ' logged' + (r.points ? ' · ' + r.points + ' pts' : '') + '.', 'success'); $('#bkText').value = ''; try { loadPoints(); loadSummary(); } catch (e) {} }
+  } catch (e) { msg.textContent = e.message; }
+  busy(btn, false);
 });
 
 /* ============================ Desktop mode (admin + supervisor, wide screens) ============================ */
@@ -4763,6 +4840,7 @@ function renderPoints() {
     const pace = ptPace(per), pz = pace && S.pt.range === 'month' ? '<div class="small text-muted">pace ' + Math.round(pace * 100) + '%</div>' : '';
     return '<td class="n">' + ptN(tp) + '</td><td style="min-width:96px"><div style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, pc) + '%;background:' + col + '"></i></div><b style="color:' + col + '">' + pc + '%</b>' + pz + '</td>'; };
   const tHead = anyT ? '<th class="n">TARGET</th><th>% OF TARGET</th>' : '';
+  bkBtn();
   $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button> <button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>Monthly targets</button>') : '') + '</div>' + (edit ? ptTargetPanel(d) : '') + '<div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
     ranked.map((u, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(u.user) + '</b></td><td>' + esc(u.branch) + '</td><td class="n">' + u.n + '</td><td class="n"><b>' + ptN(u.pts) + '</b></td><td style="min-width:70px"><div class="rb-t" style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(u.pts / mxU * 100) + '%;background:#5b4bd5"></i></div></td>' + tcell(u) + (cmp ? '<td class="n">' + ptDelta(u.pts, prevU[u.user] || 0) + '</td>' : '') + '</tr>').join('') +
     '<tr class="pt-gt"><td></td><td>GRAND TOTAL</td><td></td><td class="n">' + sum(ranked, u => u.n) + '</td><td class="n">' + ptN(tot(d.cur)) + '</td><td></td>' + (anyT ? '<td class="n">' + ptN(Math.round(sum(ranked, u => tkey(u.user)) * fac * 100) / 100) + '</td><td></td>' : '') + (cmp ? '<td class="n">' + ptDelta(tot(d.cur), tot(d.prev), true) + '</td>' : '') + '</tr></table></div>' : '';
