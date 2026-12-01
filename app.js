@@ -714,6 +714,7 @@ function setAct(card, a) {
   renderCustom($('.custom-wrap', card.el), d);
   renderStockBox(card, d);
   renderDevs(card, d);
+  try { updateAddBtn(); if (card === S.cards[0] && d && d.dev && S.cards.length > 1) toast(DEV_ONE_MSG, 'warning'); } catch (e) {}
   renderVt(card, d);
   renderRet(card, d);
   applyOrder(card.el, d);
@@ -926,16 +927,16 @@ function paintSummary() {
     $('#sumPtLab').textContent = 'Your points · ' + mn;
     $('#sumPts').textContent = n2(m.pts);
     $('#sumTgt').textContent = m.target ? '/ ' + n2(m.target) : 'pts';
-    const has = m.target > 0, pct = has ? Math.min(100, Math.round(m.pts / m.target * 100)) : 0, exp = has ? m.target * m.dom / m.dim : 0, diff = has ? Math.round(m.pts - exp) : 0, left = m.dim - m.dom;
+    const wdm = m.daily > 0, has = m.target > 0, pct = has ? Math.min(100, Math.round(m.pts / m.target * 100)) : 0, exp = !has ? 0 : wdm ? m.daily * m.wdDone : m.target * m.dom / m.dim, diff = has ? Math.round(m.pts - exp) : 0, left = wdm ? m.wdTotal - m.wdDone : m.dim - m.dom, frac = wdm ? (m.wdTotal ? m.wdDone / m.wdTotal : 0) : m.dom / m.dim;
     show($('#sumBar'), has); show($('#sumSub'), has); show($('#sumPace'), has);
     if (has) {
-      $('#sumFill').style.width = pct + '%'; $('#sumTick').style.left = Math.min(99, Math.round(m.dom / m.dim * 100)) + '%';
-      $('#sumPct').textContent = Math.round(m.pts / m.target * 100) + '%';
-      $('#sumLeft').textContent = (m.pts >= m.target ? 'Target reached' : n2(m.target - m.pts) + ' to go') + ' · ' + (left ? left + (left > 1 ? ' days' : ' day') + ' left' : 'last day');
+      $('#sumFill').style.width = pct + '%'; $('#sumTick').style.left = Math.min(99, Math.round(frac * 100)) + '%';
+      $('#sumPct').textContent = Math.round(m.pts / m.target * 100) + '%' + (wdm ? ' · ' + m.wdDone + ' of ' + m.wdTotal + ' working days' : '');
+      $('#sumLeft').textContent = (m.pts >= m.target ? 'Target reached' : n2(m.target - m.pts) + ' to go') + ' · ' + (left ? left + (wdm ? ' working ' : ' ') + (left > 1 ? 'days' : 'day') + ' left' : (wdm ? 'no working days left' : 'last day'));
       const pl = $('#sumPace'); pl.classList.toggle('g', diff >= 0); pl.textContent = diff >= 0 ? (diff ? diff + ' ahead of pace' : 'On pace') : Math.abs(diff) + ' behind pace';
     }
   } else { $('#sumPtLab').textContent = 'Points'; $('#sumPts').textContent = '–'; $('#sumTgt').textContent = ''; show($('#sumBar'), false); show($('#sumSub'), false); show($('#sumPace'), false); }
-  $('#sumL1').innerHTML = scope + ' <b>' + s.today + '</b>' + (m ? sp + 'Month <b>' + m.n + '</b>' : '') + sp + 'All <b>' + s.total + '</b>';
+  $('#sumL1').innerHTML = scope + ' <b>' + s.today + '</b>' + (m && m.daily > 0 ? (m.rest ? sp + 'Rest day' : sp + '<b>' + n2(m.ptsToday) + '</b> / ' + n2(m.daily) + ' pts') : '') + (m ? sp + 'Month <b>' + m.n + '</b>' : '') + sp + 'All <b>' + s.total + '</b>';
   const bt = s.byType || [];
   $('#sumL2').innerHTML = bt.map(t => esc(shortName(t.type)) + ' <i' + (t.count ? '' : ' style="color:var(--muted)"') + '>' + t.count + '</i>').join(sp);
   show($('#sumL2'), bt.length > 0);
@@ -1314,10 +1315,18 @@ function renumber() {
   $$('.ty').forEach(el => { el.textContent = curType; });
   if (typeof updateLocCard === 'function') updateLocCard();
 }
+/** The first merchant's activity takes several devices: then one merchant is submitted at a time (the other devices go inside that card). */
+function devActOn() {
+  const c = S.cards[0], av = c && $('.f-act', c.el) && $('.f-act', c.el).value; if (!av) return false;
+  const d = effDef(curType, av, S.sub || ''); return !!(d && d.dev);
+}
+const DEV_ONE_MSG = 'An activity with multiple devices takes one merchant at a time. Remove the other merchant cards (keep merchant 1), then add the devices inside that card.';
 function updateAddBtn() {
-  const btn = $('#addMerchantBtn'), full = S.cards.length >= MAX_MERCHANTS;
-  btn.disabled = full;
-  btn.innerHTML = full
+  const btn = $('#addMerchantBtn'), full = S.cards.length >= MAX_MERCHANTS, one = devActOn();
+  btn.disabled = full || one;
+  btn.innerHTML = one
+    ? '<i class="bi bi-hdd-network me-1"></i>One merchant at a time. Add more devices inside the card'
+    : full
     ? '<i class="bi bi-check2-circle me-1"></i>Maximum ' + MAX_MERCHANTS + ' merchants reached'
     : '<i class="bi bi-plus-lg me-1"></i>Add another merchant (' + S.cards.length + '/' + MAX_MERCHANTS + ')';
 }
@@ -1747,6 +1756,7 @@ function renderPhotos(card) {
 
 /* ---- submit ---- */
 $('#submitBtn').addEventListener('click', async () => {
+  if (S.cards.length > 1 && devActOn()) { toast(DEV_ONE_MSG, 'warning'); return; }
   const items = [], keepNew = {}, docSets = [];
   if (((typeDef(curType) || {}).subs || []).length && S.sub == null) { toast('Select the sub category.', 'danger'); $('#subWrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   for (let i = 0; i < S.cards.length; i++) {
@@ -4782,7 +4792,14 @@ function ptDelta(a, b, pct) {
 function ptKey(g) { return [g.branch, g.user, g.type, g.sub, g.activity, g.res].join('\u0001'); }
 const ptMk = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 /** The target of the period shown: this / last month = that month's target, quarter = its 3 months, other periods = each month's target by the days that fall in it. */
+/** Working days between two dates (yyyy-MM-dd, both included): the chosen weekdays minus the public holidays. */
+function wkCount(from, to, W) {
+  if (!W) return 0; const hs = {}; (W.hol || []).forEach(h => { hs[h.d] = 1; }); let n = 0;
+  for (let t = Date.parse(from + 'T00:00:00Z'), e = Date.parse(to + 'T00:00:00Z'); t <= e; t += 864e5) { const dt = new Date(t), k = dt.toISOString().slice(0, 10); if ((W.wd || [1, 2, 3, 4, 5]).includes(dt.getUTCDay()) && !hs[k]) n++; }
+  return n;
+}
 function ptTargetFor(per, d) {
+  if (d.work && d.work.daily > 0) return Math.round(d.work.daily * wkCount(per.cur.from, per.cur.to, d.work) * 100) / 100;      // points per working day x working days of the period
   const def = +d.target || 0, tm = d.targetM || {}, tOf = k => +tm[k] || def, r = S.pt.range, from = new Date(per.cur.from + 'T00:00:00'), to = new Date(per.cur.to + 'T00:00:00');
   if (r === 'month' || r === 'lastmonth') return tOf(ptMk(from));
   if (r === 'quarter') { let s = 0; for (let m = 0; m < 3; m++) s += tOf(ptMk(new Date(from.getFullYear(), from.getMonth() + m, 1))); return Math.round(s * 100) / 100; }
@@ -4798,20 +4815,54 @@ function ptTargetPanel(d) {
   const tm = d.targetM || {}, t = new Date(), keys = new Set(Object.keys(tm).concat(S.pt.extraM || []));
   for (let k = -1; k <= 3; k++) keys.add(ptMk(new Date(t.getFullYear(), t.getMonth() + k, 1)));
   const cur = ptMk(t), names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '<div class="pt-tpanel mb-2 p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:10px"><div class="d-flex align-items-center gap-2 mb-2"><span class="small">Default target for any month</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tdef" style="width:90px" value="' + (+d.target || '') + '" placeholder="0"></div>' +
+  const W = S.pt.wk || { daily: 0, wd: [1, 2, 3, 4, 5], hol: [] }, DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], yr = t.getFullYear(), ymC = ptMk(t), dimC = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  const wdTot = wkCount(ymC + '-01', ymC + '-' + String(dimC).padStart(2, '0'), W);
+  const wk = '<div class="pt-wk mb-3 pb-2" style="border-bottom:1px solid var(--line,#e3e6f2)"><div class="fw-semibold small mb-1"><i class="bi bi-calendar-week me-1"></i>Target by working day <span class="fw-normal text-muted">(same for all staff; blank = use the monthly targets below)</span></div>' +
+    '<div class="d-flex align-items-center gap-2 mb-2"><span class="small">Points per working day</span><input type="number" min="0" max="10000" step="0.5" class="form-control form-control-sm pt-wdaily" style="width:90px" value="' + (+W.daily || '') + '" placeholder="0"></div>' +
+    '<div class="small text-muted mb-1">Working days</div><div class="chips mb-2">' + [1, 2, 3, 4, 5, 6, 0].map(k => '<button type="button" class="chip pt-wd' + (W.wd.includes(k) ? ' active' : '') + '" data-d="' + k + '">' + DN[k] + '</button>').join('') + '</div>' +
+    '<div class="small text-muted mb-1">Public holidays (not working days)</div><div class="d-flex gap-2 flex-wrap mb-2"><button type="button" class="btn btn-soft btn-sm pt-hfetch"><i class="bi bi-arrow-repeat me-1"></i>Fetch ' + yr + ' from Google holiday calendar</button><button type="button" class="btn btn-soft btn-sm pt-hpaste">Paste list</button></div>' +
+    (S.pt.hpaste ? '<div class="mb-2"><textarea class="form-control form-control-sm pt-htext" rows="4" placeholder="2026-12-29 Peace Day&#10;2027-01-01 New Year"></textarea><button type="button" class="btn btn-primary btn-sm mt-1 pt-happly">Add these days</button></div>' : '') +
+    '<div style="max-height:200px;overflow-y:auto">' + (W.hol.length ? W.hol.map(h => '<div class="d-flex align-items-center gap-2 py-1 border-bottom small"><b style="width:92px;color:var(--brand)">' + esc(h.d) + '</b><span class="flex-grow-1">' + esc(h.n) + '</span><span class="text-muted" style="font-size:.68rem">' + (h.s === 'auto' ? 'auto' : 'manual') + '</span><button type="button" class="btn btn-sm btn-outline-danger border-0 pt-hdel" data-d="' + esc(h.d) + '"><i class="bi bi-x-lg"></i></button></div>').join('') : '<div class="small text-muted">No holidays yet.</div>') + '</div>' +
+    '<div class="d-flex gap-2 mt-2"><input type="date" class="form-control form-control-sm pt-hdate" style="max-width:150px"><input class="form-control form-control-sm pt-hname flex-grow-1" maxlength="60" placeholder="Name"><button type="button" class="btn btn-soft btn-sm pt-hadd">Add</button></div>' +
+    (+W.daily > 0 ? '<div class="small mt-2">This month: <b>' + wdTot + '</b> working days × <b>' + (+W.daily) + '</b> = <b>' + Math.round(wdTot * W.daily * 100) / 100 + '</b> pts target</div>' : '') + '</div>';
+  return '<div class="pt-tpanel mb-2 p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:10px">' + wk + '<div class="d-flex align-items-center gap-2 mb-2"><span class="small">Default target for any month</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tdef" style="width:90px" value="' + (+d.target || '') + '" placeholder="0"></div>' +
     Array.from(keys).sort().map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + names[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + (k === cur ? ' <span class="chip active" style="padding:0 8px">this month</span>' : '') + '</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tm" data-m="' + k + '" style="width:90px" value="' + (tm[k] || '') + '" placeholder="' + (+d.target || 'default') + '"></div>').join('') +
     '<div class="d-flex align-items-center gap-2 mt-2"><input type="month" class="form-control form-control-sm pt-tmnew" style="max-width:170px"><button type="button" class="btn btn-soft btn-sm pt-tmadd">+ Add month</button></div><div class="small text-muted mt-1">A month left empty uses the default.</div></div>';
 }
 /** This month only: how far through the month we are (the share of the target expected by today). */
-function ptPace(per) { const t = new Date(); return t.getDate() / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); }
+function ptPace(per) {
+  const t = new Date(), W = S.pt.data && S.pt.data.work, ym = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'), td = ym + '-' + String(t.getDate()).padStart(2, '0'), last = ym + '-' + String(new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()).padStart(2, '0');
+  if (W && W.daily > 0) { const tot = wkCount(ym + '-01', last, W); return tot ? wkCount(ym + '-01', td, W) / tot : 0; }      // working days done / working days of the month
+  return t.getDate() / new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+}
 $('#ptGrand').addEventListener('click', async e => {
-  if (e.target.closest('.pt-tedit')) { S.pt.editT = true; renderPoints(); return; }
-  if (e.target.closest('.pt-tmadd')) { const v = $('.pt-tmnew', $('#ptGrand')).value; if (/^\d{4}-\d{2}$/.test(v)) { const d0 = S.pt.data, def = +($('.pt-tdef', $('#ptGrand')).value || 0); d0.targetM = Object.assign({}, d0.targetM); $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) d0.targetM[i.dataset.m] = +i.value; }); d0.target = def; (S.pt.extraM = S.pt.extraM || []).push(v); renderPoints(); } return; }
-  if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; S.pt.extraM = []; loadPoints(); return; }
+  const wkSync = () => { const i = $('.pt-wdaily', $('#ptGrand')); if (i && S.pt.wk) S.pt.wk.daily = +i.value || 0; };
+  if (e.target.closest('.pt-tedit')) { const w0 = (S.pt.data && S.pt.data.work) || {}; S.pt.wk = { daily: +w0.daily || 0, wd: (w0.wd || [1, 2, 3, 4, 5]).slice(), hol: (w0.hol || []).map(h => Object.assign({}, h)) }; S.pt.editT = true; renderPoints(); return; }
+  if (S.pt.wk && S.pt.editT) {
+    const W = S.pt.wk, wd = e.target.closest('.pt-wd'), hd = e.target.closest('.pt-hdel');
+    if (wd) { wkSync(); const k = +wd.dataset.d; W.wd = W.wd.includes(k) ? W.wd.filter(x => x !== k) : W.wd.concat(k); renderPoints(); return; }
+    if (hd) { wkSync(); W.hol = W.hol.filter(h => h.d !== hd.dataset.d); renderPoints(); return; }
+    if (e.target.closest('.pt-hadd')) { wkSync(); const d = $('.pt-hdate', $('#ptGrand')).value, n = $('.pt-hname', $('#ptGrand')).value.trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { W.hol = W.hol.filter(h => h.d !== d).concat({ d, n: n || 'Holiday', s: 'manual' }).sort((x, y) => x.d < y.d ? -1 : 1); renderPoints(); } return; }
+    if (e.target.closest('.pt-hpaste')) { wkSync(); S.pt.hpaste = !S.pt.hpaste; renderPoints(); return; }
+    if (e.target.closest('.pt-happly')) {
+      wkSync(); const add = [];
+      ($('.pt-htext', $('#ptGrand')).value || '').split(/\r?\n/).forEach(l => { l = l.trim(); if (!l) return; let m = /^(\d{4})-(\d{2})-(\d{2})\s*[,;\t -]*\s*(.*)$/.exec(l), d = '', n = ''; if (m) { d = m[1] + '-' + m[2] + '-' + m[3]; n = m[4]; } else if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*[,;\t -]*\s*(.*)$/.exec(l))) { d = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); n = m[4]; } if (d) add.push({ d, n: n.trim() || 'Holiday', s: 'manual' }); });
+      const ds = new Set(add.map(h => h.d)); W.hol = W.hol.filter(h => !ds.has(h.d)).concat(add).sort((x, y) => x.d < y.d ? -1 : 1); S.pt.hpaste = false; toast(add.length ? add.length + ' day(s) added.' : 'No dates found. Use: 2026-12-29 Peace Day', add.length ? 'success' : 'warning'); renderPoints(); return;
+    }
+    const hf = e.target.closest('.pt-hfetch');
+    if (hf) {
+      wkSync(); const y = new Date().getFullYear(); busy(hf, true, 'Fetching…');
+      try { const r = await api('fetchHolidays', S.token, y); const ds = new Set(r.list.map(h => h.d)); W.hol = W.hol.filter(h => !(h.s === 'auto' && h.d.slice(0, 4) === String(y)) && !ds.has(h.d)).concat(r.list).sort((x, y2) => x.d < y2.d ? -1 : 1); toast(r.list.length + ' holidays fetched for ' + y + '. Check the list, then Save.', 'success'); renderPoints(); }
+      catch (ex) { busy(hf, false); toast(ex.message, 'danger'); }
+      return;
+    }
+  }
+  if (e.target.closest('.pt-tmadd')) { if (S.pt.wk) { const i = $('.pt-wdaily', $('#ptGrand')); if (i) S.pt.wk.daily = +i.value || 0; } const v = $('.pt-tmnew', $('#ptGrand')).value; if (/^\d{4}-\d{2}$/.test(v)) { const d0 = S.pt.data, def = +($('.pt-tdef', $('#ptGrand')).value || 0); d0.targetM = Object.assign({}, d0.targetM); $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) d0.targetM[i.dataset.m] = +i.value; }); d0.target = def; (S.pt.extraM = S.pt.extraM || []).push(v); renderPoints(); } return; }
+  if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; S.pt.extraM = []; S.pt.wk = null; S.pt.hpaste = false; loadPoints(); return; }
   const sv = e.target.closest('.pt-tsave'); if (!sv) return;
   const def = +($('.pt-tdef', $('#ptGrand')).value || 0), months = {}; $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) months[i.dataset.m] = +i.value; });
   busy(sv, true, 'Saving…');
-  try { await api('savePointTarget', S.token, def, months); S.pt.editT = false; S.pt.extraM = []; toast('Monthly target saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
+  try { if (S.pt.wk) { const i = $('.pt-wdaily', $('#ptGrand')); if (i) S.pt.wk.daily = +i.value || 0; await api('savePointWork', S.token, S.pt.wk); } await api('savePointTarget', S.token, def, months); S.pt.editT = false; S.pt.extraM = []; S.pt.wk = null; S.pt.hpaste = false; toast('Targets saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
 });
 function renderPoints() {
   const d = S.pt.data, per = S.pt.per; if (!d) return;
