@@ -714,7 +714,6 @@ function setAct(card, a) {
   renderCustom($('.custom-wrap', card.el), d);
   renderStockBox(card, d);
   renderDevs(card, d);
-  try { updateAddBtn(); if (card === S.cards[0] && d && d.dev && S.cards.length > 1) toast(DEV_ONE_MSG, 'warning'); } catch (e) {}
   renderVt(card, d);
   renderRet(card, d);
   applyOrder(card.el, d);
@@ -898,6 +897,7 @@ function switchTab(name) {
   if (['records', 'tasks', 'stock', 'points'].includes(name) && !canTab(name)) name = 'new';      // a tab the admin did not allow
   ['new', 'records', 'map', 'stock', 'tasks', 'users', 'points'].forEach(t => show($('#pane-' + t), t === name));
   $$('.bottom-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  if (typeof sbPaint === 'function') sbPaint();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (name === 'records') { loadRecords(); loadTeam(); }
   if (name === 'map') mapTabOpen();
@@ -1315,18 +1315,10 @@ function renumber() {
   $$('.ty').forEach(el => { el.textContent = curType; });
   if (typeof updateLocCard === 'function') updateLocCard();
 }
-/** The first merchant's activity takes several devices: then one merchant is submitted at a time (the other devices go inside that card). */
-function devActOn() {
-  const c = S.cards[0], av = c && $('.f-act', c.el) && $('.f-act', c.el).value; if (!av) return false;
-  const d = effDef(curType, av, S.sub || ''); return !!(d && d.dev);
-}
-const DEV_ONE_MSG = 'An activity with multiple devices takes one merchant at a time. Remove the other merchant cards (keep merchant 1), then add the devices inside that card.';
 function updateAddBtn() {
-  const btn = $('#addMerchantBtn'), full = S.cards.length >= MAX_MERCHANTS, one = devActOn();
-  btn.disabled = full || one;
-  btn.innerHTML = one
-    ? '<i class="bi bi-hdd-network me-1"></i>One merchant at a time. Add more devices inside the card'
-    : full
+  const btn = $('#addMerchantBtn'), full = S.cards.length >= MAX_MERCHANTS;
+  btn.disabled = full;
+  btn.innerHTML = full
     ? '<i class="bi bi-check2-circle me-1"></i>Maximum ' + MAX_MERCHANTS + ' merchants reached'
     : '<i class="bi bi-plus-lg me-1"></i>Add another merchant (' + S.cards.length + '/' + MAX_MERCHANTS + ')';
 }
@@ -1756,7 +1748,6 @@ function renderPhotos(card) {
 
 /* ---- submit ---- */
 $('#submitBtn').addEventListener('click', async () => {
-  if (S.cards.length > 1 && devActOn()) { toast(DEV_ONE_MSG, 'warning'); return; }
   const items = [], keepNew = {}, docSets = [];
   if (((typeDef(curType) || {}).subs || []).length && S.sub == null) { toast('Select the sub category.', 'danger'); $('#subWrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   for (let i = 0; i < S.cards.length; i++) {
@@ -1900,10 +1891,40 @@ $('#submitBtn').addEventListener('click', async () => {
     $('#merchantList').innerHTML = ''; S.cards = []; addMerchant();
     if (!loc && needLoc) toast('Location was not available, so it was not added to Telegram.', 'warning');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    doneSheet(r, items); sbPaint();
     loadSummary(); loadLast();
   } catch (e) { pgEnd('Not saved', 'bad', 2500); if (!e.net) S.batchId = null; toast(e.message + (e.net ? ' If you retry, nothing is saved twice.' : ''), 'danger'); }
   S.submitting = false; busy(btn, false);
 });
+
+/* ---- Sticky submit bar + done sheet (New tab) ---- */
+let SB_T = null;
+function sbPaint() {
+  clearTimeout(SB_T); SB_T = setTimeout(() => {
+    const bar = $('#subBar'); if (!bar) return;
+    (S.cards || []).forEach(c => { const n = $('.merchant-head .n', c.el); if (!n) return; let t = $('.dvc', c.el); if (!t) { t = document.createElement('span'); t.className = 'dvc'; n.parentNode.appendChild(t); } const k = (c.devs || []).length; t.textContent = k ? ' · ' + (k + 1) + ' devices' : ''; });
+    const on = !$('#pane-new').classList.contains('hidden') && !document.body.classList.contains('desk') && (S.cards || []).some(c => ($('.f-act', c.el) || {}).value);
+    show(bar, on); if (!on) return;
+    const cs = S.cards || [], ph = cs.reduce((t, c) => t + (c.photos || []).length, 0), miss = cs.filter(c => !($('.f-act', c.el) || {}).value).length;
+    let pts = 0; cs.forEach(c => { try { const d = actDef(curType, ($('.f-act', c.el) || {}).value); if (d && +d.pt > 0) pts += +d.pt; } catch (e) {} });
+    $('#sbMain').textContent = miss ? 'Choose an activity for ' + miss + ' merchant' + (miss > 1 ? 's' : '') : cs.length + ' merchant' + (cs.length > 1 ? 's' : '') + ' ready to send';
+    $('#sbSub').textContent = [ph ? ph + ' photo' + (ph > 1 ? 's' : '') : 'no photos yet', pts ? '+' + pts + ' pts' : ''].filter(Boolean).join(' · ');
+  }, 120);
+}
+['input', 'change', 'click'].forEach(ev => $('#pane-new').addEventListener(ev, sbPaint));
+$('#sbGo').addEventListener('click', () => $('#submitBtn').click());
+function doneSheet(r, items) {
+  const n = (r && r.saved) || items.length, act = items[0] && items[0].activity;
+  $('#dsTitle').textContent = n > 1 ? n + ' records saved' : 'Record saved';
+  $('#dsSub').textContent = (r && r.stamps && r.stamps[0] ? r.stamps[0] + (r.stamps.length > 1 ? ' … ' + r.stamps[r.stamps.length - 1] : '') : '') + ((r && r.telegram) ? ' · Telegram: ' + r.telegram : '');
+  const same = $('#dsSame'); same.dataset.a = act || ''; show(same, !!act); same.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Same activity again · ' + esc(act || '');
+  show($('#doneSheet'), true);
+}
+const dsHide = () => show($('#doneSheet'), false);
+$('#dsClose').addEventListener('click', dsHide);
+$('#dsAdd').addEventListener('click', () => { dsHide(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+$('#dsSame').addEventListener('click', e => { const a = e.currentTarget.dataset.a; dsHide(); const c = (S.cards || [])[0]; if (!c) return; const b = $$('.act-chips .chip', c.el).find(x => x.dataset.a === a); if (b && !b.classList.contains('active')) b.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+$('#doneSheet').addEventListener('click', e => { if (e.target.id === 'doneSheet') dsHide(); });
 
 /* ============================ Document scanner (extra field "Document scanner") ============================ */
 const DOC = { el: null, src: null, pts: [], scale: 1, drag: -1, bw: true };
@@ -2165,8 +2186,8 @@ function mapPopup(r) {
 document.addEventListener('click', e => {
   const a = e.target.closest('.map-rec'); if (!a) return; e.preventDefault();
   const st = a.dataset.s; if ($('#mapCard').classList.contains('map-full')) mapFullSet(false);
-  if (document.body.classList.contains('desk') && !$('#pane-map').classList.contains('hidden')) { switchTab('records'); setTimeout(() => { const i2 = filtered().findIndex(r => r.stamp === st), t2 = i2 >= 0 ? $('#recBody .rec-row[data-i="' + i2 + '"]') : null; if (t2) { t2.click(); t2.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else toast('Record ' + st + ' is not in the Records list. Change the Records period or filters to see it.', 'info'); }, 900); return; }
-  const i = filtered().findIndex(r => r.stamp === st), tr = i >= 0 ? $('#recBody .rec-row[data-i="' + i + '"]') : null;
+  if (document.body.classList.contains('desk') && !$('#pane-map').classList.contains('hidden')) { switchTab('records'); setTimeout(() => { const i2 = shown().findIndex(r => r.stamp === st || (r._devs || []).some(d => d.stamp === st)), t2 = i2 >= 0 ? $('#recBody .rec-row[data-i="' + i2 + '"]') : null; if (t2) { t2.click(); t2.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else toast('Record ' + st + ' is not in the Records list. Change the Records period or filters to see it.', 'info'); }, 900); return; }
+  const i = shown().findIndex(r => r.stamp === st || (r._devs || []).some(d => d.stamp === st)), tr = i >= 0 ? $('#recBody .rec-row[data-i="' + i + '"]') : null;
   if (!tr) { toast('Record ' + st + ' is not in the Records list. Change the Records period or filters to see it.', 'info'); return; }
   if (tr) { setTimeout(() => { tr.click(); tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80); }
 });
@@ -2191,7 +2212,7 @@ function pgEls() {
   let t = $('#pgTop');
   if (!t) {
     t = document.createElement('div'); t.id = 'pgTop'; t.className = 'pg-top hidden'; t.innerHTML = '<i></i>'; document.body.appendChild(t);
-    const p = document.createElement('div'); p.id = 'pgPill'; p.className = 'pg-pill hidden'; p.innerHTML = '<span class="pg-l"></span><span class="pg-r"></span>'; document.body.appendChild(p);
+    const p = document.createElement('div'); p.id = 'pgPill'; p.className = 'pg-pill hidden'; p.innerHTML = '<div class="pg-h"><span class="pg-l"></span><span class="pg-r"></span></div><div class="pg-steps"><span><i>1</i>Save</span><span><i>2</i>Photos to Telegram</span><span><i>3</i>Done</span></div>'; document.body.appendChild(p);
   }
   return [t, $('#pgPill')];
 }
@@ -2199,6 +2220,8 @@ function pgPaint(label, right, state) {
   const [t, p] = pgEls();
   $('i', t).style.width = Math.round(PG.pct) + '%';
   $('.pg-l', p).textContent = label + ' ' + Math.round(PG.pct) + '%'; $('.pg-r', p).textContent = right || '';
+  const stage = state === 'ok' ? 3 : state === 'bad' ? 1 : PG.pct >= 40 ? 2 : 1;      // 1 saving the record, 2 sending the photos to Telegram, 3 done
+  $$('.pg-steps span', p).forEach((s, i) => { s.className = i + 1 < stage || stage === 3 ? 'done' : i + 1 === stage ? (state === 'warn' ? 'warn' : state === 'bad' ? 'bad' : 'act') : ''; $('i', s).textContent = i + 1 < stage || stage === 3 ? '✓' : state === 'warn' && i + 1 === stage ? '!' : String(i + 1); });
   t.className = 'pg-top' + (state ? ' ' + state : ''); p.className = 'pg-pill' + (state ? ' ' + state : '');
 }
 function pgStart(n) {
@@ -2451,6 +2474,15 @@ function filtered() {
   if (!q) return S.rows;
   return S.rows.filter(r => [r.stamp, r.type, r.activity, r.tid, r.user, r.business, r.merchant, r.mid, r.remarks, r.phone, r.tag, r.serial, r.oldSn, r.newSn, r.btype, r.ptype, r.commune, r.zone, r.province, r.sub, r.group, r.extra].join(' ').toLowerCase().includes(q));
 }
+/** The list of records the person sees: the other devices of a record sit inside the first record's row, not as rows of their own. */
+function shown() {
+  const flat = filtered(), all = S.rows || [], lead = {};
+  all.forEach(r => { r._devs = null; lead[r.stamp] = r; });
+  all.forEach(r => { const m = r.fields && r.fields['Main record']; if (m && lead[m]) (lead[m]._devs = lead[m]._devs || []).push(r); });
+  const seen = {}, out = [];
+  flat.forEach(r => { const m = r.fields && r.fields['Main record'], h = m && lead[m] ? lead[m] : r; if (!seen[h.stamp]) { seen[h.stamp] = 1; out.push(h); } });
+  return out;
+}
 function locLink(t) {
   const m = /(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(t || ''));
   return m ? '<a href="https://maps.google.com/?q=' + m[1] + ',' + m[2] + '" target="_blank" rel="noopener"><i class="bi bi-geo-alt"></i></a>' : '';
@@ -2463,15 +2495,16 @@ function recDetail(r) {
   const fl = r.fields && Object.keys(r.fields).length ? Object.keys(r.fields).map(k => [k, r.fields[k]]) : (r.extra ? [['Fields', r.extra]] : []);
   const cells = it.concat(fl).filter(x => x[1] !== '' && x[1] != null).map(x => '<div class="rd-i"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>');
   const loc = locLink(r.loc); if (loc) cells.push('<div class="rd-i"><span>Location</span><b>' + loc + ' ' + esc(String(r.loc).split(' | ')[0].replace(/,?\s*-?\d+(\.\d+)?,-?\d+(\.\d+)?$/, '')) + '</b></div>');
-  return cells.length ? '<div class="rd-grid">' + cells.join('') + '</div>' : '<div class="text-muted small">No more details.</div>';
+  const dv = (r._devs || []).length ? '<div class="dev-list mt-2"><div class="form-label mb-1">Devices (' + (r._devs.length + 1) + ')</div>' + [r].concat(r._devs).map((d, k) => '<div class="dev-li"><b>' + (k + 1) + '</b><span>' + esc([d.merchant, d.mid ? midLabelFor(d.type, d.mid) + ' ' + d.mid : '', d.tid ? 'TID ' + d.tid : '', d.serial ? 'S/N ' + d.serial : ''].filter(Boolean).join(' · ') || '—') + '</span></div>').join('') + '</div>' : '';
+  return cells.length ? '<div class="rd-grid">' + cells.join('') + '</div>' + dv : '<div class="text-muted small">No more details.</div>' + dv;
 }
 const resPill = r => { const v = r.fields && r.fields['Result']; return v === 'Unsuccessful' ? ' <span class="pill res-bad">❌ Unsuccessful</span>' : v === 'Successful' ? ' <span class="pill res-good">✅ Successful</span>' : ''; };
 function renderRows() {
-  const rows = filtered();
+  const rows = shown();
   if (document.body.classList.contains('desk')) { /* the map has its own tab */ } else if (mapOpen()) { if (!MF.loaded) mfLoad(true); } else mapToggleSet(false);      // the map has its own filters: it loads once, then only when its own filters change
   $('#recCount').textContent = rows.length;
   $('#recBody').innerHTML = rows.length ? rows.map((r, i) =>
-    '<tr class="rec-row" data-i="' + i + '"><td class="text-nowrap"><div class="fw-semibold">' + esc(fmtD(r.date || r.ts)) + '</div><div class="rec-sub">' + esc(r.stamp) + (r.archived ? ' <span class="pill">Archived</span>' : '') + '</div></td>' +
+    '<tr class="rec-row" data-i="' + i + '"><td class="text-nowrap"><div class="fw-semibold">' + esc(fmtD(r.date || r.ts)) + '</div><div class="rec-sub">' + esc(r.stamp) + (r.archived ? ' <span class="pill">Archived</span>' : '') + (r._devs ? ' <span class="pill">' + (r._devs.length + 1) + ' devices</span>' : '') + '</div></td>' +
     '<td><span class="pill">' + esc(shortName(r.type)) + '</span>' + (r.sub ? ' <span class="rec-sub">' + esc(r.sub) + '</span>' : '') + '<div class="fw-semibold">' + esc(r.activity) + (r.fields && r.fields['QR Type'] ? ' <span class="pill">' + esc(r.fields['QR Type']) + '</span>' : '') + resPill(r) + (r.review && r.review.status ? ' ' + stPill(r.review.status) : '') + '</div></td>' +
     '<td><div class="fw-semibold">' + esc(r.merchant) + '</div><div class="rec-sub">' + esc([r.mid ? midLabelFor(r.type, r.mid) + ' ' + r.mid : '', r.tid ? 'TID ' + r.tid : ''].filter(Boolean).join(' · ')) + '</div></td>' +
     '<td><span class="pill">' + esc(r.user) + '</span></td>' +
@@ -2494,8 +2527,21 @@ const dayLbl = d => { const t = new Date(d + 'T00:00:00'); return DOW[t.getDay()
 const pctTxt = (a, b) => b ? (a >= b ? '+' : '') + Math.round((a - b) / b * 100) + '%' : (a ? 'new' : '–');
 async function loadTeam(light) {
   const on = isWide(); show($('#teamCard'), on); show($('#trendCard'), on); if (!on) return;
+  S.teamCache = S.teamCache || {};
+  const key = (S.teamBranch || '') + '|' + S.teamRange, hit = S.teamCache[key];
   try {
+    if (hit && light) { paintTeam(hit.d); if (Date.now() - hit.t < 60000) { renderConsole(); return; } }      // a chip tap shows what was loaded before at once, then refreshes it quietly
     const d = await api('getTeam', S.token, { branch: S.teamBranch, range: S.teamRange });
+    S.teamCache[key] = { d: d, t: Date.now() };
+    if (light && !S.teamPre) { S.teamPre = true; setTimeout(teamPrefetch, 50); }      // first chip tap: the other ranges load quietly one by one, so the next taps are instant
+    if (key === (S.teamBranch || '') + '|' + S.teamRange) paintTeam(d);      // the chip may have changed while this was loading
+  } catch (e) { if (!hit) { show($('#teamCard'), false); show($('#trendCard'), false); } }
+  if (light) renderConsole(); else { dashAlerts(); loadAttention(); }      // a chip tap only redraws the team numbers
+}
+async function teamPrefetch() {
+  for (const r of RANGES) { const key = (S.teamBranch || '') + '|' + r[0]; if (S.teamCache[key]) continue; try { const d = await api('getTeam', S.token, { branch: S.teamBranch, range: r[0] }); S.teamCache[key] = { d: d, t: Date.now() }; } catch (e) { break; } }
+}
+function paintTeam(d) {
     const rl = (RANGES.find(r => r[0] === d.range) || RANGES[0])[1];
     $('#trTitle').textContent = rl; $('#trRange').innerHTML = RANGES.map(r => '<button type="button" class="chip' + (d.range === r[0] ? ' active' : '') + '" data-v="' + r[0] + '">' + r[1] + '</button>').join('');
     S.teamData = d; $('#teamDate').textContent = fmtD(d.today);
@@ -2513,11 +2559,9 @@ async function loadTeam(light) {
     $('#trStaff').innerHTML = byRange.length ? byRange.map(m => '<div class="tm-row" data-u="' + esc(m.username) + '"><div class="nm"><div class="d-flex justify-content-between small"><b>' + esc(m.username) + '</b><b>' + m.week + '</b></div><div class="tr-bar" style="width:' + Math.max(m.week ? 3 : 0, Math.round(m.week / sx * 100)) + '%"></div></div><i class="bi bi-chevron-right text-muted"></i></div>').join('') : '<div class="small text-muted">No staff in your team yet.</div>';
     const nd = d.days.length, lbl = x => nd <= 8 ? DOW[new Date(x.date + 'T00:00:00').getDay()] : (nd <= 16 || +x.date.slice(8) % 5 === 1 ? String(+x.date.slice(8)) : '');
     $('#trendBars').innerHTML = '<div class="tc"><div class="tc-cols' + (nd > 12 ? ' dense' : '') + '">' + d.days.map((x, i) => '<div class="tc-c' + (x.date === d.today ? ' now' : '') + '" title="' + esc(dayLbl(x.date)) + ': ' + x.n + ' (before: ' + x.prev + ')"><span class="tc-v">' + (nd > 16 ? '' : x.n) + '</span><div class="tc-b"><u class="p" style="height:' + Math.round(x.prev / mx * 100) + '%"></u><u style="height:' + Math.max(x.n ? 3 : 0, Math.round(x.n / mx * 100)) + '%"></u></div></div>').join('') + '</div><div class="tc-l">' + d.days.map(x => '<div>' + lbl(x) + '</div>').join('') + '</div></div>';
-  } catch (e) { show($('#teamCard'), false); show($('#trendCard'), false); }
-  if (light) renderConsole(); else { dashAlerts(); loadAttention(); }      // a chip tap only redraws the team numbers
 }
 const isAdminOrMulti = d => S.user.role === 'Admin' || /,/.test(S.user.branch || '');
-$('#teamBranch').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.teamBranch = b.dataset.v; $$('.chip', $('#teamBranch')).forEach(x => x.classList.toggle('active', x === b)); loadTeam(true); });
+$('#teamBranch').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.teamBranch = b.dataset.v; S.teamPre = false; $$('.chip', $('#teamBranch')).forEach(x => x.classList.toggle('active', x === b)); loadTeam(true); });
 const teamModal = new bootstrap.Modal($('#teamModal'));
 $('#trRange').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.teamRange = b.dataset.v; $$('.chip', $('#trRange')).forEach(x => x.classList.toggle('active', x === b)); loadTeam(true); });
 async function openTeamStaff(e) {
@@ -2896,19 +2940,41 @@ $('#signChips').addEventListener('click', e => { const b = e.target.closest('.ch
 async function loadUsers() {
   $('#userList').innerHTML = '<div class="empty"><span class="spinner-border spinner-border-sm"></span></div>';
   loadTelegram(); loadSignLog();
+  api('getAccessCfg', S.token).then(c => { S.acc = c; renderAccCfg(); if (S.users) renderUsers(S.users); }).catch(() => {});
   try { renderUsers(await api('listUsers', S.token)); } catch (e) { toast(e.message, 'danger'); }
+}
+/** Access control: switch + number of days; deactivated people and the ones close to it show in the list. */
+function renderAccCfg() {
+  const c = S.acc || { on: false, days: 30 };
+  $('#accCfg').innerHTML = '<div class="d-flex align-items-center gap-2 flex-wrap p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:12px"><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="accOn"' + (c.on ? ' checked' : '') + '><label class="form-check-label small fw-semibold" for="accOn">Auto-deactivate after</label></div><input type="number" min="7" max="365" class="form-control form-control-sm" id="accDays" style="width:72px" value="' + c.days + '"><span class="small">days without a sign-in</span><span class="small text-muted w-100">Staff and supervisors only; admins are never deactivated. Checked once a day at a sign-in. Activating a person restarts the days.</span></div>';
+}
+async function accSave() {
+  const on = $('#accOn').checked, days = +$('#accDays').value;
+  try { const r = await api('saveAccessCfg', S.token, { on, days }); S.acc = { on: r.on, days: r.days }; renderAccCfg(); toast(r.deactivated && r.deactivated.length ? r.deactivated.length + ' deactivated: ' + r.deactivated.join(', ') : 'Access control saved.', 'success'); renderUsers(await api('listUsers', S.token)); }
+  catch (e) { toast(e.message, 'danger'); }
+}
+$('#accCfg').addEventListener('change', accSave);
+function accRow(u, i) {
+  if (S.user && u.username.toLowerCase() === S.user.username.toLowerCase()) return '';      // nobody deactivates their own account
+  const off = u.status === 'Inactive', c = S.acc || {}, today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  let left = null; if (!off && c.on && u.role !== 'Admin' && u.lastLogin) left = c.days - Math.round((Date.parse(today) - Date.parse(u.lastLogin)) / 864e5);
+  const tag = off ? '<span class="pill" style="background:#fde8e8;color:#b42318">Inactive</span>' : left != null && left <= 10 ? '<span class="pill" style="background:#fff3e0;color:#c26a00">' + Math.max(0, left) + ' day' + (left === 1 ? '' : 's') + ' left</span>' : '';
+  return (tag ? '<span class="me-1">' + tag + '</span>' : '') + '<button class="btn btn-sm ' + (off ? 'btn-primary' : 'btn-soft') + '" data-st="' + i + '" title="' + (off ? 'Activate' : 'Deactivate') + '">' + (off ? 'Activate' : 'Deactivate') + '</button>';
 }
 function renderUsers(list) {
   S.users = list;
   $('#userList').innerHTML = list.map((u, i) =>
     '<div class="user-row"><div class="avatar">' + esc(u.username.charAt(0).toUpperCase()) + '</div>' +
     '<div class="flex-grow-1"><div class="fw-semibold">' + esc(u.username) + (u.staffId ? ' <span class="pill">' + esc(u.staffId) + '</span>' : ' <span class="pill" style="background:#fde8e8;color:#b42318">no Staff ID</span>') + (u.branch ? ' <span class="pill">' + esc(u.branch) + '</span>' : '') + '</div>' +
-    '<small class="text-muted">' + esc(u.role) + (u.groupId ? ' · Group ' + esc(u.groupId) : '') + (u.topicId ? ' · Topic ' + esc(u.topicId) : '') + (u.maxEdits != null || u.editDays != null ? ' · Edits ' + (u.maxEdits != null ? (u.maxEdits === 0 ? 'off' : u.maxEdits + '×') : 'default') + (u.editDays != null ? ', ' + u.editDays + ' day' + (u.editDays === 1 ? '' : 's') : '') : '') + '</small></div>' +
+    '<small class="text-muted">' + esc(u.role) + (u.lastLogin ? ' · Last login ' + esc(fmtD(u.lastLogin)) : ' · Never signed in') + (u.groupId ? ' · Group ' + esc(u.groupId) : '') + (u.topicId ? ' · Topic ' + esc(u.topicId) : '') + (u.maxEdits != null || u.editDays != null ? ' · Edits ' + (u.maxEdits != null ? (u.maxEdits === 0 ? 'off' : u.maxEdits + '×') : 'default') + (u.editDays != null ? ', ' + u.editDays + ' day' + (u.editDays === 1 ? '' : 's') : '') : '') + '</small></div>' +
+    accRow(u, i) +
     '<button class="btn btn-soft btn-sm" data-edit="' + i + '"><i class="bi bi-pencil"></i></button>' +
     '<button class="btn btn-outline-danger btn-sm border-0" data-del="' + i + '"><i class="bi bi-trash3"></i></button></div>'
   ).join('') || '<div class="empty">No users</div>';
 }
 $('#userList').addEventListener('click', async e => {
+  const st = e.target.closest('[data-st]');
+  if (st) { const u = S.users[+st.dataset.st], to = u.status === 'Inactive' ? 'Active' : 'Inactive'; if (to === 'Inactive' && !confirm('Deactivate "' + u.username + '"? They are signed out at once and cannot sign in until you activate them.')) return; try { renderUsers(await api('setUserStatus', S.token, u.username, to)); toast(u.username + (to === 'Active' ? ' activated.' : ' deactivated.'), 'success'); } catch (ex) { toast(ex.message, 'danger'); } return; }
   const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
   if (ed) openUser(S.users[+ed.dataset.edit]);
   if (del) {
@@ -3762,18 +3828,19 @@ async function loadLast() {
   if (rules) S.rules = rules; S.today = today || [];
   renderLast();
 }
+function devsOfToday(r) { return (S.today || []).filter(x => x.fields && x.fields['Main record'] === r.stamp).sort((a, b) => (parseInt(String(a.stamp).split('-').pop(), 10) || 0) - (parseInt(String(b.stamp).split('-').pop(), 10) || 0)); }
 function renderLast() {
-  const list = S.today || [];
+  const list = (S.today || []).filter(r => !(r.fields && r.fields['Main record'] && (S.today || []).some(x => x.stamp === r.fields['Main record'])));      // other devices are inside their first record
   show($('#lastCard'), list.length > 0);
   $('#todayTitle').innerHTML = (S.rules.days === 1 ? "Today's records" : 'Recent records') + ' <span class="text-muted">· ' + ruleText() + '</span>';
   $('#todayList').innerHTML = list.map(r => {
     const rvs = r.review && r.review.status, canEdit = rvs === 'Returned' || (rvs !== 'Pending' && rvs !== 'Rejected' && rvs !== 'Closed' && S.rules.enabled && r.editsLeft > 0);
     return '<div class="d-flex align-items-center gap-2 py-1 border-top" data-stamp="' + esc(r.stamp) + '"><div class="flex-grow-1 min-w-0">' +
-    '<div class="fw-semibold small text-truncate">' + esc(r.type + (r.activity && r.activity !== r.type ? ' · ' + r.activity : '') + ' — ' + (r.merchant || r.mid || r.stamp)) + '</div>' +
+    '<div class="fw-semibold small text-truncate">' + esc(r.type + (r.activity && r.activity !== r.type ? ' · ' + r.activity : '') + ' — ' + (r.merchant || r.mid || r.stamp)) + (devsOfToday(r).length ? ' <span class="pill">' + (devsOfToday(r).length + 1) + ' devices</span>' : '') + '</div>' +
     '<div class="small text-muted text-truncate">' + esc(r.stamp) + ' · ' + (rvs ? (rvs === 'Pending' ? 'waiting for the admin' : rvs === 'Returned' ? 'returned: fix and resubmit, or close it' : rvs === 'Rejected' ? 'rejected' : rvs === 'Closed' ? 'closed' : 'approved') : '') + (!rvs || rvs === 'Approved' ? (rvs ? ' · ' : '') + (r.editsLeft > 0 && S.rules.enabled ? r.editsLeft + ' of ' + S.rules.max + ' edits left' : (S.rules.enabled ? 'edit limit reached' : 'editing closed')) : '') + '</div>' +
     (rvs === 'Returned' && r.review.note ? '<div class="rv-note"><b>Admin note:</b> ' + esc(r.review.note) + '</div>' : '') + (rvs === 'Rejected' ? '<div class="rv-note"><b>Rejected' + (r.review.by ? ' by ' + esc(r.review.by) : '') + (r.review.note ? ':</b> ' + esc(r.review.note) : '</b>') + '</div>' : '') + '</div>' +
     (rvs ? '<span class="flex-none">' + stPill(rvs) + '</span>' : '') +
-    '<button class="btn ' + (rvs === 'Returned' ? 'btn-primary' : 'btn-soft') + ' btn-sm flex-none t-edit" type="button"' + (canEdit ? '' : ' disabled') + '><i class="bi bi-pencil me-1"></i>' + (rvs === 'Returned' ? 'Fix' : 'Edit') + '</button>' + (rvs === 'Returned' ? '<button class="btn btn-outline-secondary btn-sm flex-none t-close" type="button" title="Close this record without fixing it"><i class="bi bi-lock me-1"></i>Close</button>' : '') + '</div>';
+    '<button class="btn ' + (rvs === 'Returned' ? 'btn-primary' : 'btn-soft') + ' btn-sm flex-none t-edit" type="button"' + (canEdit ? '' : ' disabled') + '><i class="bi bi-pencil me-1"></i>' + (rvs === 'Returned' ? 'Fix' : devsOfToday(r).length ? 'Edit all' : 'Edit') + '</button>' + (rvs === 'Returned' ? '<button class="btn btn-outline-secondary btn-sm flex-none t-close" type="button" title="Close this record without fixing it"><i class="bi bi-lock me-1"></i>Close</button>' : '') + '</div>';
   }).join('');
 }
 $('#todayList').addEventListener('click', async e => {
@@ -3864,7 +3931,15 @@ function openEdit() {
   { const d0 = effDef(r.type, r.activity, r.sub || ''); renderCustom($('#eCustom'), d0); applyOrderEdit(d0); const mp = {}; String(r.extra || '').split(' | ').forEach(x => { const i = x.indexOf(': '); if (i > 0) mp[x.slice(0, i)] = x.slice(i + 2); }); ((d0 && d0.custom) || []).forEach(f => { const el = $('[data-fid="' + f.id + '"]', $('#eCustom')); if (el && mp[f.label] != null) setCustomVal(el, mp[f.label]); }); }
   $('#ePhone').value = r.phone || ''; $('#eTag').value = r.tag || ''; $('#eSerial').value = r.serial || ''; $('#eOldSn').value = r.oldSn || ''; $('#eNewSn').value = r.newSn || '';
   updateEditDateLabel();
+  paintEditDevs(r);
   editModal.show();
+}
+const DEV_EF = [['merchant', 'Terminal name'], ['mid', 'MID'], ['tid', 'TID'], ['serial', 'Serial number'], ['oldSn', 'Old S/N'], ['newSn', 'New S/N']];
+function paintEditDevs(r) {      // a record with other devices: they are edited here, together with the first one, and saved together
+  const ds = devsOfToday(r), box = $('#eDevs'); show(box, ds.length > 0); box.innerHTML = '';
+  if (!ds.length) return;
+  const fs = DEV_EF.filter(f => [r].concat(ds).some(d => d[f[0]]));
+  box.innerHTML = '<div class="form-label mt-1">Other devices <span class="small text-muted fw-normal">· saved together with this record, Telegram updates once</span></div>' + ds.map((d, i) => '<div class="dev-row" data-dst="' + esc(d.stamp) + '"><b class="small d-block mb-1">Device ' + (i + 2) + ' <span class="text-muted fw-normal">· ' + esc(d.stamp) + '</span></b>' + fs.map(f => '<div class="mb-2"><label class="form-label mb-1">' + f[1] + '</label><input class="form-control" data-df="' + f[0] + '" maxlength="120" autocomplete="off" value="' + esc(d[f[0]] || '') + '"></div>').join('') + '</div>').join('');
 }
 $('#eAct').addEventListener('change', updateEditDateLabel);
 $('#editForm').addEventListener('submit', async e => {
@@ -3875,6 +3950,7 @@ $('#editForm').addEventListener('submit', async e => {
     if (S.ePh.reduce((t, p) => t + p.length, 0) > 32e6) throw new Error('The new photos and videos are too big to send together. Remove a video or some photos.');
     { const m = midLenMsg(effDef($('#eType').value, $('#eAct').value, $('#eSub').value), $('#eMid').value.trim()); if (m) throw new Error(m[0].toUpperCase() + m.slice(1)); }
     { const mv = $('#eMid').value.trim(), pf = midPrefix(window._eType); if (mv && mv !== NOQR && pf && mv[0] !== pf) throw new Error('The MID of ' + window._eType + ' must start with ' + pf + '.'); }
+    { const rows = $$('#eDevs .dev-row'); if (rows.length) await api('updateDevices', S.token, { stamp: $('#eStamp').value, devs: rows.map(x => Object.assign({ stamp: x.dataset.dst }, Object.fromEntries($$('[data-df]', x).map(i => [i.dataset.df, i.value.trim()])))) }); }      // the other devices first, then the first record (that one updates Telegram)
     const r = await api('updateRecord', S.token, {
       stamp: $('#eStamp').value, type: $('#eType').value, sub: $('#eSub').value, photos: S.ePh.length ? S.ePh : undefined, activity: $('#eAct').value, date: $('#eDate').value, merchant: $('#eName').value.trim(),
       mid: $('#eMid').value.trim(), tid: $('#eTid').value.trim(), sim: $('#eSim').checked, standee: $('#eStandee').checked, business: $('#eBiz').value.trim(), remarks: $('#eRem').value.trim(),
@@ -3882,7 +3958,7 @@ $('#editForm').addEventListener('submit', async e => {
       ptype: $('#eProd').value.trim(), commune: $('#eCommune').value.trim(), zone: $('#eZone').value.trim(), province: $('#eProvince').value.trim(), serial: $('#eSerial').value.trim(), phone: $('#ePhone').value.trim(), tag: $('#eTag').value.trim(), oldSn: $('#eOldSn').value.trim(), newSn: $('#eNewSn').value.trim()
     });
     const oldStamp = $('#eStamp').value;
-    S.today = (S.today || []).map(x => x.stamp === oldStamp ? r.record : x); renderLast(); editModal.hide();
+    S.today = (S.today || []).map(x => x.stamp === oldStamp ? r.record : x); renderLast(); { const hadDevs = $$('#eDevs .dev-row').length; editModal.hide(); if (hadDevs) loadLast(); }
     toast('Saved' + (r.record.stamp !== oldStamp ? ' (new ID ' + r.record.stamp + ')' : '') + '. Telegram: ' + r.telegram, /^(updated|photos replaced)/.test(r.telegram) && !/NOT|failed/.test(r.telegram) ? 'success' : 'warning');
     loadSummary();
     if (!$('#pane-records').classList.contains('hidden')) loadRecords();
@@ -4799,25 +4875,15 @@ function wkCount(from, to, W) {
   return n;
 }
 function ptTargetFor(per, d) {
-  if (d.work && d.work.daily > 0) return Math.round(d.work.daily * wkCount(per.cur.from, per.cur.to, d.work) * 100) / 100;      // points per working day x working days of the period
-  const def = +d.target || 0, tm = d.targetM || {}, tOf = k => +tm[k] || def, r = S.pt.range, from = new Date(per.cur.from + 'T00:00:00'), to = new Date(per.cur.to + 'T00:00:00');
-  if (r === 'month' || r === 'lastmonth') return tOf(ptMk(from));
-  if (r === 'quarter') { let s = 0; for (let m = 0; m < 3; m++) s += tOf(ptMk(new Date(from.getFullYear(), from.getMonth() + m, 1))); return Math.round(s * 100) / 100; }
-  let s = 0;
-  for (let c = new Date(from.getFullYear(), from.getMonth(), 1); c <= to; c = new Date(c.getFullYear(), c.getMonth() + 1, 1)) {
-    const ms = c, me = new Date(c.getFullYear(), c.getMonth() + 1, 0), a0 = from > ms ? from : ms, b0 = to < me ? to : me, days = Math.round((b0 - a0) / 864e5) + 1;
-    if (days > 0) s += tOf(ptMk(c)) * days / me.getDate();
-  }
-  return Math.round(s * 100) / 100;
+  if (d.work && d.work.daily > 0) return Math.round(d.work.daily * wkCount(per.cur.from, per.cur.to, d.work) * 100) / 100;      // points per working day x working days of the period (the only target now)
+  return 0;
 }
 /** The admin's editor: the default target and a target for each month. */
 function ptTargetPanel(d) {
-  const tm = d.targetM || {}, t = new Date(), keys = new Set(Object.keys(tm).concat(S.pt.extraM || []));
-  for (let k = -1; k <= 3; k++) keys.add(ptMk(new Date(t.getFullYear(), t.getMonth() + k, 1)));
-  const cur = ptMk(t), names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const t = new Date();
   const W = S.pt.wk || { daily: 0, wd: [1, 2, 3, 4, 5], hol: [] }, DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], yr = t.getFullYear(), ymC = ptMk(t), dimC = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
   const wdTot = wkCount(ymC + '-01', ymC + '-' + String(dimC).padStart(2, '0'), W);
-  const wk = '<div class="pt-wk mb-3 pb-2" style="border-bottom:1px solid var(--line,#e3e6f2)"><div class="fw-semibold small mb-1"><i class="bi bi-calendar-week me-1"></i>Target by working day <span class="fw-normal text-muted">(same for all staff; blank = use the monthly targets below)</span></div>' +
+  const wk = '<div class="pt-wk mb-3 pb-2" style="border-bottom:1px solid var(--line,#e3e6f2)"><div class="fw-semibold small mb-1"><i class="bi bi-calendar-week me-1"></i>Target by working day <span class="fw-normal text-muted">(same for all staff; blank = no target)</span></div>' +
     '<div class="d-flex align-items-center gap-2 mb-2"><span class="small">Points per working day</span><input type="number" min="0" max="10000" step="0.5" class="form-control form-control-sm pt-wdaily" style="width:90px" value="' + (+W.daily || '') + '" placeholder="0"></div>' +
     '<div class="small text-muted mb-1">Working days</div><div class="chips mb-2">' + [1, 2, 3, 4, 5, 6, 0].map(k => '<button type="button" class="chip pt-wd' + (W.wd.includes(k) ? ' active' : '') + '" data-d="' + k + '">' + DN[k] + '</button>').join('') + '</div>' +
     '<div class="small text-muted mb-1">Public holidays (not working days)</div><div class="d-flex gap-2 flex-wrap mb-2"><button type="button" class="btn btn-soft btn-sm pt-hfetch"><i class="bi bi-arrow-repeat me-1"></i>Fetch ' + yr + ' from Google holiday calendar</button><button type="button" class="btn btn-soft btn-sm pt-hpaste">Paste list</button></div>' +
@@ -4825,9 +4891,7 @@ function ptTargetPanel(d) {
     '<div style="max-height:200px;overflow-y:auto">' + (W.hol.length ? W.hol.map(h => '<div class="d-flex align-items-center gap-2 py-1 border-bottom small"><b style="width:92px;color:var(--brand)">' + esc(h.d) + '</b><span class="flex-grow-1">' + esc(h.n) + '</span><span class="text-muted" style="font-size:.68rem">' + (h.s === 'auto' ? 'auto' : 'manual') + '</span><button type="button" class="btn btn-sm btn-outline-danger border-0 pt-hdel" data-d="' + esc(h.d) + '"><i class="bi bi-x-lg"></i></button></div>').join('') : '<div class="small text-muted">No holidays yet.</div>') + '</div>' +
     '<div class="d-flex gap-2 mt-2"><input type="date" class="form-control form-control-sm pt-hdate" style="max-width:150px"><input class="form-control form-control-sm pt-hname flex-grow-1" maxlength="60" placeholder="Name"><button type="button" class="btn btn-soft btn-sm pt-hadd">Add</button></div>' +
     (+W.daily > 0 ? '<div class="small mt-2">This month: <b>' + wdTot + '</b> working days × <b>' + (+W.daily) + '</b> = <b>' + Math.round(wdTot * W.daily * 100) / 100 + '</b> pts target</div>' : '') + '</div>';
-  return '<div class="pt-tpanel mb-2 p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:10px">' + wk + '<div class="d-flex align-items-center gap-2 mb-2"><span class="small">Default target for any month</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tdef" style="width:90px" value="' + (+d.target || '') + '" placeholder="0"></div>' +
-    Array.from(keys).sort().map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + names[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + (k === cur ? ' <span class="chip active" style="padding:0 8px">this month</span>' : '') + '</span><input type="number" min="0" max="100000" class="form-control form-control-sm pt-tm" data-m="' + k + '" style="width:90px" value="' + (tm[k] || '') + '" placeholder="' + (+d.target || 'default') + '"></div>').join('') +
-    '<div class="d-flex align-items-center gap-2 mt-2"><input type="month" class="form-control form-control-sm pt-tmnew" style="max-width:170px"><button type="button" class="btn btn-soft btn-sm pt-tmadd">+ Add month</button></div><div class="small text-muted mt-1">A month left empty uses the default.</div></div>';
+  return '<div class="pt-tpanel mb-2 p-2" style="border:1px solid var(--line,#e3e6f2);border-radius:10px">' + wk + '</div>';
 }
 /** This month only: how far through the month we are (the share of the target expected by today). */
 function ptPace(per) {
@@ -4860,9 +4924,8 @@ $('#ptGrand').addEventListener('click', async e => {
   if (e.target.closest('.pt-tmadd')) { if (S.pt.wk) { const i = $('.pt-wdaily', $('#ptGrand')); if (i) S.pt.wk.daily = +i.value || 0; } const v = $('.pt-tmnew', $('#ptGrand')).value; if (/^\d{4}-\d{2}$/.test(v)) { const d0 = S.pt.data, def = +($('.pt-tdef', $('#ptGrand')).value || 0); d0.targetM = Object.assign({}, d0.targetM); $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) d0.targetM[i.dataset.m] = +i.value; }); d0.target = def; (S.pt.extraM = S.pt.extraM || []).push(v); renderPoints(); } return; }
   if (e.target.closest('.pt-tcancel')) { S.pt.editT = false; S.pt.extraM = []; S.pt.wk = null; S.pt.hpaste = false; loadPoints(); return; }
   const sv = e.target.closest('.pt-tsave'); if (!sv) return;
-  const def = +($('.pt-tdef', $('#ptGrand')).value || 0), months = {}; $$('.pt-tm', $('#ptGrand')).forEach(i => { if (+i.value > 0) months[i.dataset.m] = +i.value; });
   busy(sv, true, 'Saving…');
-  try { if (S.pt.wk) { const i = $('.pt-wdaily', $('#ptGrand')); if (i) S.pt.wk.daily = +i.value || 0; await api('savePointWork', S.token, S.pt.wk); } await api('savePointTarget', S.token, def, months); S.pt.editT = false; S.pt.extraM = []; S.pt.wk = null; S.pt.hpaste = false; toast('Targets saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
+  try { if (S.pt.wk) { const i = $('.pt-wdaily', $('#ptGrand')); if (i) S.pt.wk.daily = +i.value || 0; await api('savePointWork', S.token, S.pt.wk); } S.pt.editT = false; S.pt.extraM = []; S.pt.wk = null; S.pt.hpaste = false; toast('Targets saved.', 'success'); loadPoints(); } catch (ex) { busy(sv, false); toast(ex.message, 'danger'); }
 });
 function renderPoints() {
   const d = S.pt.data, per = S.pt.per; if (!d) return;
@@ -4892,7 +4955,7 @@ function renderPoints() {
     return '<td class="n">' + ptN(tp) + '</td><td style="min-width:96px"><div style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, pc) + '%;background:' + col + '"></i></div><b style="color:' + col + '">' + pc + '%</b>' + pz + '</td>'; };
   const tHead = anyT ? '<th class="n">TARGET</th><th>% OF TARGET</th>' : '';
   bkBtn();
-  $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button> <button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>Monthly targets</button>') : '') + '</div>' + (edit ? ptTargetPanel(d) : '') + '<div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
+  $('#ptGrand').innerHTML = ranked.length ? '<div class="d-flex justify-content-between align-items-center mb-1 gap-2"><div class="fw-bold small"><i class="bi bi-people me-1"></i>Grand total by staff</div>' + (S.user.role === 'Admin' ? (edit ? '<span><button type="button" class="btn btn-soft btn-sm pt-tcancel">Cancel</button> <button type="button" class="btn btn-primary btn-sm pt-tsave">Save</button></span>' : '<button type="button" class="btn btn-soft btn-sm pt-tedit"><i class="bi bi-bullseye me-1"></i>Daily target</button>') : '') + '</div>' + (edit ? ptTargetPanel(d) : '') + '<div style="overflow-x:auto"><table class="pt-tbl"><tr><th>#</th><th>STAFF</th><th>BRANCH</th><th class="n">ACTIONS</th><th class="n">GRAND TOTAL POINT</th><th></th>' + tHead + (cmp ? '<th class="n">VS PREVIOUS</th>' : '') + '</tr>' +
     ranked.map((u, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(u.user) + '</b></td><td>' + esc(u.branch) + '</td><td class="n">' + u.n + '</td><td class="n"><b>' + ptN(u.pts) + '</b></td><td style="min-width:70px"><div class="rb-t" style="height:8px;border-radius:5px;background:var(--line,#e3e6f2);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(u.pts / mxU * 100) + '%;background:#5b4bd5"></i></div></td>' + tcell(u) + (cmp ? '<td class="n">' + ptDelta(u.pts, prevU[u.user] || 0) + '</td>' : '') + '</tr>').join('') +
     '<tr class="pt-gt"><td></td><td>GRAND TOTAL</td><td></td><td class="n">' + sum(ranked, u => u.n) + '</td><td class="n">' + ptN(tot(d.cur)) + '</td><td></td>' + (anyT ? '<td class="n">' + ptN(Math.round(sum(ranked, u => tkey(u.user)) * fac * 100) / 100) + '</td><td></td>' : '') + (cmp ? '<td class="n">' + ptDelta(tot(d.cur), tot(d.prev), true) + '</td>' : '') + '</tr></table></div>' : '';
   const lab = g => shortName(g.type) + (g.sub ? ' · ' + g.sub : '') + ' · ' + g.activity, az = S.pt.sort !== 'pts';
