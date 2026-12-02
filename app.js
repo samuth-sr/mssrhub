@@ -85,7 +85,35 @@ function syncYn(inp) { const row = inp.closest('.yn-row'); if (!row) return; row
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('.yn-row input')) { syncYn(e.target); if (e.isTrusted) e.target.dataset.manual = '1'; } });
 /** SIM: when the MID / TID is filled, Stock is asked whether a terminal with that TID has a SIM; found = SIM turns to Yes, not found = it stays as it is (No). A choice made by hand is never changed. */
 const simMemo = {}; let simT = null;
-function simCheckSoon(card) { clearTimeout(simT); simT = setTimeout(() => simCheck(card), 450); }
+function simCheckSoon(card) { clearTimeout(simT); simT = setTimeout(() => { simCheck(card); resvCheck(card); }, 450); }
+/** Items reserved in Stock for the TID on the form: shown switched ON ("taken from stock"). The staff can switch one off: it is then recorded only and the stock is left alone. */
+async function resvCheck(card) {
+  if (!card || !card.el.isConnected) return;
+  const ti = $('.f-tid', card.el), tid = ti ? ti.value.trim().toUpperCase() : '', act = ($('.f-act', card.el) || {}).value, d = act ? effDef(curType, act, S.sub || '') : null;
+  if (!d || !d.stock || d.stock.mode === 'return' || tid.length < 4) { if (card.resv && card.resv.length) { card.resv = []; paintResv(card); } return; }
+  try {
+    if (!(tid in simMemo)) simMemo[tid] = api('reservedByTid', S.token, tid).then(r => r || {}, () => ({}));
+    const r = await simMemo[tid]; if (!(r.items || []).length) delete simMemo[tid];
+    if (ti.value.trim().toUpperCase() !== tid) return;
+    const list = r.items || [];
+    if (JSON.stringify(list) !== JSON.stringify(card.resv || [])) { card.resv = list; card.resvOff = (card.resvOff || []).filter(n => list.includes(n)); paintResv(card, d); }
+  } catch (x) {}
+}
+const resvOnOf = card => (card.resv || []).filter(n => !(card.resvOff || []).includes(n));
+function paintResv(card, d) {
+  let w = $('.resv-wrap', card.el), sw = $('.stock-wrap', card.el);
+  if (!w) { w = document.createElement('div'); w.className = 'resv-wrap mb-3 hidden'; sw.after(w); }
+  w.style.order = sw.style.order || '';
+  const list = card.resv || []; show(w, list.length > 0);
+  w.innerHTML = list.length ? '<label class="form-label"><i class="bi bi-link-45deg me-1"></i>Reserved in Stock for this TID</label>' + list.map(n => { const on = !(card.resvOff || []).includes(n); return '<div class="acc-row" data-n="' + esc(n) + '"><span class="acc-n">' + esc(n) + '</span><div class="form-check form-switch m-0 d-flex align-items-center gap-2"><input class="form-check-input resv-sw" type="checkbox" role="switch" aria-label="' + esc(n) + '"' + (on ? ' checked' : '') + '><span class="small fw-semibold resv-t">' + (on ? 'Taken from stock' : 'Record only') + '</span></div></div>'; }).join('') + '<div class="small text-muted mt-1">Matched by TID. Switch off to record it only, without touching the stock.</div>' : '';
+  if (d && d.stock) renderStockBox(card, d);      // the list of items used no longer repeats these items
+}
+document.addEventListener('change', e => {
+  if (!e.target.classList || !e.target.classList.contains('resv-sw')) return;
+  const card = S.cards.find(c => c.el.contains(e.target)), row = e.target.closest('.acc-row'); if (!card || !row) return;
+  const n = row.dataset.n; card.resvOff = (card.resvOff || []).filter(x => x !== n); if (!e.target.checked) card.resvOff.push(n);
+  $('.resv-t', row).textContent = e.target.checked ? 'Taken from stock' : 'Record only';
+});
 /** SIM / POS Standee follow Stock: reserved for the TID on the form (typed or read from the KHQR) turns the toggle to Yes by itself. */
 async function simCheck(card) {
   if (!card || !card.el.isConnected) return;
@@ -488,7 +516,7 @@ function stkNewLine(rule, items, mode, taken) {
   const dir = 'out', it = items.filter(x => x.kind === 'qty' && !taken.includes(x.name)); return { item: it[0] ? it[0].name : '', dir, sn: '', qty: it[0] ? stkStart(it[0].name) : 1, cond: '', reason: '' }; }
 /** Items used: every item the admin chose is on the form with one input (quantity: − 0 +; "Always 1": Yes / No). Nothing to add or pick. */
 function renderItemsUsed(card, d) {
-  const box = $('.stock-wrap', card.el), items = stkQtyItems(d), must = lvl(d, 'items') === 2;
+  const box = $('.stock-wrap', card.el), items = stkQtyItems(d).filter(x => !(card.resv || []).includes(x.name)), must = lvl(d, 'items') === 2 && !resvOnOf(card).length;
   const key = items.map(x => x.name).join('|'); if (!card.iu || card.iuKey !== key) { card.iuKey = key; card.iu = {}; }
   box.innerHTML = '<label class="form-label"><i class="bi bi-box-seam me-1"></i>Items used' + (must ? ' <span class="rq">*</span>' : '') + '</label>' + items.map(x => {
     const q = +card.iu[x.name] || 0;
@@ -712,7 +740,7 @@ function setAct(card, a) {
   if (changed) { card.res = 'ok'; card.why = ''; card.devs = []; $('.dev-wrap', card.el).innerHTML = ''; card.vt = ''; card.ret = null; }
   renderRes(card, d);
   renderCustom($('.custom-wrap', card.el), d);
-  renderStockBox(card, d);
+  renderStockBox(card, d); resvCheck(card);      // a TID typed before the activity was chosen is matched now
   renderDevs(card, d);
   renderVt(card, d);
   renderRet(card, d);
@@ -1799,7 +1827,7 @@ $('#submitBtn').addEventListener('click', async () => {
       stockLines = c.stock || [];
       if (!ad.stock.free) {      // Items used: the items above 0 / Yes
         stockLines = Object.keys(c.iu || {}).filter(n => (+c.iu[n] || 0) > 0).map(n => ({ item: n, dir: 'out', kind: 'qty', sn: '', qty: +c.iu[n], cond: '', reason: '' }));
-        if (L('items') === 2 && !stockLines.length) { bad('Items used: enter at least one item.'); const sw = $('.stock-wrap', c.el); if (sw) sw.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        if (L('items') === 2 && !stockLines.length && !resvOnOf(c).length) { bad('Items used: enter at least one item.'); const sw = $('.stock-wrap', c.el); if (sw) sw.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       }
       if (ad.stock.liab && !stockLines.some(l => stkKind(l.item) === 'qty' ? l.qty >= 1 : !!l.sn)) { bad('add the item given to the merchant.'); return; }
       if (ad.stock.free) stockLines = stockLines.filter(l => (stkKind(l.item) === 'qty' ? (l.qty >= 1 && l.qty !== undefined) : !!l.sn));      // a blank deployment line is just ignored
@@ -1820,6 +1848,7 @@ $('#submitBtn').addEventListener('click', async () => {
     items.push({ type: curType, activity: g('.f-act'), date: g('.f-date'), extra, locLv: L('location'), ...qrx, ...resx,
       merchant: v('merchant', '.f-name'), mid: v('mid', '.f-mid'), tid: v('tid', '.f-tid'), sim: L('sim') ? $('.f-sim', c.el).checked : false, standee: L('standee') ? $('.f-standee', c.el).checked : false, business: v('business', '.f-biz'), remarks: v('remarks', '.f-rem'),
       serial: v('serial', '.f-serial'), oldSn: v('oldSn', '.f-old'), newSn: v('newSn', '.f-new'), phone: v('phone', '.f-phone'), tag: v('tag', '.f-tag'),
+      stockSkip: (c.resvOff || []).length ? c.resvOff.slice() : undefined,
       btype: v('btype', '.f-btype'), ptype: v('ptype', '.f-ptype'), commune: L('commune') ? $('#fDistrict').value.trim() : '', zone: v('zone', '.f-zone'), province: L('province') ? $('#fProvince').value.trim() : '', sub: S.sub || '', group: v('group', '.f-group'), hours: L('hours') && g('.f-open') ? g('.f-open') + ' - ' + g('.f-close') : '', photos: L('photo') ? c.photos : [], stock: stockLines ? stockLines.map(l => ({ item: l.item, dir: stkDirOf(ad.stock, l), sn: l.sn, qty: l.qty, cond: l.cond, reason: l.reason })) : stockLines });
     if (ad0 && ad0.vt && ad0.vt.on && ad0.vt.o.length && !c.vt) { bad('choose the ' + vtName(ad0).toLowerCase() + '.'); $('.vt-wrap', c.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (ad0 && ad0.vt && ad0.vt.on && c.vt) items[items.length - 1].vt = c.vt;
@@ -1848,7 +1877,7 @@ $('#submitBtn').addEventListener('click', async () => {
         if (!v.name.trim() && !v.mid.trim() && !v.tid.trim() && !v.sn.trim() && !(v.old || '').trim() && !(v.nw || '').trim() && !Object.keys(vx).some(k => E(k) && (vx[k] || '').trim())) { no('fill it in or remove it.'); return; }
         const sn = v.sn.trim().toUpperCase(); if (sn) { if (seen[sn]) { no('the serial number ' + sn + ' is used twice.'); return; } seen[sn] = 1; }
         items.push(Object.assign({}, main, { merchant: E('merchant') ? v.name.trim() : main.merchant, mid: E('mid') ? v.mid.trim() : main.mid, tid: E('tid') ? v.tid.trim().toUpperCase() : main.tid, serial: E('serial') ? sn : main.serial, sim: E('sim') ? !!(v.yn || {}).sim : main.sim, standee: E('standee') ? !!(v.yn || {}).standee : main.standee, oldSn: E('oldSn') ? (v.old || '').trim() : main.oldSn, newSn: E('newSn') ? (v.nw || '').trim() : main.newSn, ...Object.fromEntries(DEV_XK.filter(k => E(k)).map(k => [k, (vx[k] || '').trim() || (k === 'business' ? 'N/A' : '')])),
-          photos: [], taskId: undefined, hours: E('hours') ? (vx.hOpen && vx.hClose ? vx.hOpen + ' - ' + vx.hClose : '') : main.hours, extra: Object.assign({}, main.extra, dx),
+          photos: [], taskId: undefined, stockSkip: undefined, hours: E('hours') ? (vx.hOpen && vx.hClose ? vx.hOpen + ' - ' + vx.hClose : '') : main.hours, extra: Object.assign({}, main.extra, dx),
           stock: EC('items') && !fail && ad0.stock && !ad0.stock.free ? Object.keys(v.iu || {}).filter(n => +v.iu[n] > 0).map(n => ({ item: n, dir: 'out', kind: 'qty', sn: '', qty: +v.iu[n], cond: '', reason: '' })) : undefined,
           ret: EC('ret') && ad0.ret && ad0.ret.on && !fail ? ad0.ret.items.map(x => ({ n: x.n, s: (v.ret || {})[x.n] || '1' })) : undefined, devOf: lead }));
         docSets.push([]);
