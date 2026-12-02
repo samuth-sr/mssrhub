@@ -849,8 +849,9 @@ async function showApp() {
   switchTab('new');
   loadSummary(); loadLast();
   refreshLocation();
-  loadStampCfg();
-  S.deferProbe = api('deferInfo', S.token).then(() => { S.deferOk = true; }, e => { S.deferOk = e.net ? undefined : false; });      // an older backend: the photos go with the record as before
+  setTimeout(loadStampCfg, 1500);      // not needed to open the form: the first screen's calls go first
+  S.deferProbe = new Promise(ok => setTimeout(ok, 1800)).then(() => api('deferInfo', S.token)).then(() => { S.deferOk = true; }, e => { S.deferOk = e.net ? undefined : false; });
+  clearInterval(S.keep); S.keep = setInterval(() => { if (!document.hidden && S.token) api('ping', S.token).catch(() => {}); }, 240000);      // keeps the server awake while the app is open, so the next tap is not a cold start      // an older backend: the photos go with the record as before
   qMeta(); qKick(1500);
 }
 
@@ -912,12 +913,16 @@ $$('.bottom-nav button').forEach(b => b.addEventListener('click', () => switchTa
 /* ============================ Summary ============================ */
 async function loadSummary() {
   try {
+    if (!S.sum) { const c = store.get('it_sum_' + S.user.username); if (c) { S.sum = JSON.parse(c); paintSummary(); } }      // the last card shows at once, the fresh numbers replace it
     const s = await api('getSummary', S.token);
-    S.sum = s; paintSummary();
+    S.sum = s; paintSummary(); try { store.set('it_sum_' + S.user.username, JSON.stringify(s)); } catch (e) {}
     S.pending = s.pending || 0; paintPending();
   } catch (e) { /* non-fatal */ }
 }
 /** The compact card: points this month against the target, today / month / all time, today's counts by category, and the chosen category's activities (counts only). */
+function sumOpen(on) { $('#sumCard').classList.toggle('sm-closed', !on); $('#sumTog').setAttribute('aria-expanded', on ? 'true' : 'false'); try { localStorage.setItem('it_sum_open', on ? '1' : '0'); } catch (e) {} }
+$('#sumTog').addEventListener('click', e => { e.stopPropagation(); sumOpen($('#sumCard').classList.contains('sm-closed')); });
+try { if (localStorage.getItem('it_sum_open') === '1') sumOpen(true); } catch (e) {}
 function paintSummary() {
   const s = S.sum; if (!s) return;
   const m = s.month, sp = '<span class="sp">·</span>', n2 = v => String(Math.round((+v || 0) * 100) / 100), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1188,15 +1193,16 @@ async function decodeFile(card, file, btnEl) {
   const btn = btnEl || $('.btn-upload', card.el);
   busy(btn, true, 'Reading…');
   let text = null, loaded = null;
-  const deadline = Date.now() + 5000;      // never wait more than 5 seconds for a QR picture
+  const deadline = Date.now() + 3000;      // never wait more than 3 seconds for a QR picture
   const left = () => Math.max(0, deadline - Date.now());
   const within = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), left()))]);
   try {
     loaded = await within(loadImage(file));
+    if (window.BarcodeDetector) { try { const r = await within(new BarcodeDetector({ formats: ['qr_code'] }).detect(loaded.img)); if (r && r[0] && r[0].rawValue) text = r[0].rawValue; } catch (e) {} }      // the phone's own reader first: instant
     const reader = new ZXing.BrowserQRCodeReader();
     // 1) original image, 2+) resized copies (helps with huge or tiny screenshots)
     const sources = [loaded.url, () => scaledDataUrl(loaded.img, 1000), () => scaledDataUrl(loaded.img, 600), () => scaledDataUrl(loaded.img, 1600)];
-    for (const src of sources) {
+    for (const src of (text ? [] : sources)) {
       if (!left()) break;
       try { text = (await within(reader.decodeFromImageUrl(typeof src === 'function' ? src() : src))).getText(); break; }
       catch (e) { /* try next */ }
@@ -1206,7 +1212,7 @@ async function decodeFile(card, file, btnEl) {
   busy(btn, false);
 
   if (text) applyQR(card, text);
-  else { markNoQR(card); toast('No QR code found in that image (stopped after 5 seconds). Try a clearer picture or scan with the camera.', 'warning'); }
+  else { markNoQR(card); toast('No QR code found in that image (stopped after 3 seconds). Try a clearer picture or scan with the camera.', 'warning'); }
 }
 
 /* ============================ Merchant cards ============================ */
@@ -1897,22 +1903,14 @@ $('#submitBtn').addEventListener('click', async () => {
   S.submitting = false; busy(btn, false);
 });
 
-/* ---- Sticky submit bar + done sheet (New tab) ---- */
+/* ---- Done sheet (New tab) + device count in the merchant header ---- */
 let SB_T = null;
 function sbPaint() {
   clearTimeout(SB_T); SB_T = setTimeout(() => {
-    const bar = $('#subBar'); if (!bar) return;
     (S.cards || []).forEach(c => { const n = $('.merchant-head .n', c.el); if (!n) return; let t = $('.dvc', c.el); if (!t) { t = document.createElement('span'); t.className = 'dvc'; n.parentNode.appendChild(t); } const k = (c.devs || []).length; t.textContent = k ? ' · ' + (k + 1) + ' devices' : ''; });
-    const on = !$('#pane-new').classList.contains('hidden') && !document.body.classList.contains('desk') && (S.cards || []).some(c => ($('.f-act', c.el) || {}).value);
-    show(bar, on); if (!on) return;
-    const cs = S.cards || [], ph = cs.reduce((t, c) => t + (c.photos || []).length, 0), miss = cs.filter(c => !($('.f-act', c.el) || {}).value).length;
-    let pts = 0; cs.forEach(c => { try { const d = actDef(curType, ($('.f-act', c.el) || {}).value); if (d && +d.pt > 0) pts += +d.pt; } catch (e) {} });
-    $('#sbMain').textContent = miss ? 'Choose an activity for ' + miss + ' merchant' + (miss > 1 ? 's' : '') : cs.length + ' merchant' + (cs.length > 1 ? 's' : '') + ' ready to send';
-    $('#sbSub').textContent = [ph ? ph + ' photo' + (ph > 1 ? 's' : '') : 'no photos yet', pts ? '+' + pts + ' pts' : ''].filter(Boolean).join(' · ');
-  }, 120);
+  }, 200);
 }
-['input', 'change', 'click'].forEach(ev => $('#pane-new').addEventListener(ev, sbPaint));
-$('#sbGo').addEventListener('click', () => $('#submitBtn').click());
+$('#pane-new').addEventListener('change', sbPaint);
 function doneSheet(r, items) {
   const n = (r && r.saved) || items.length, act = items[0] && items[0].activity;
   $('#dsTitle').textContent = n > 1 ? n + ' records saved' : 'Record saved';
@@ -2212,7 +2210,7 @@ function pgEls() {
   let t = $('#pgTop');
   if (!t) {
     t = document.createElement('div'); t.id = 'pgTop'; t.className = 'pg-top hidden'; t.innerHTML = '<i></i>'; document.body.appendChild(t);
-    const p = document.createElement('div'); p.id = 'pgPill'; p.className = 'pg-pill hidden'; p.innerHTML = '<div class="pg-h"><span class="pg-l"></span><span class="pg-r"></span></div><div class="pg-steps"><span><i>1</i>Save</span><span><i>2</i>Photos to Telegram</span><span><i>3</i>Done</span></div>'; document.body.appendChild(p);
+    const p = document.createElement('div'); p.id = 'pgPill'; p.className = 'pg-pill hidden'; p.innerHTML = '<div class="pg-h"><span class="pg-l"></span><span class="pg-r"></span></div><div class="pg-steps"><span><i>1</i>Save</span><span><i>2</i>Telegram</span><span><i>3</i>Done</span></div>'; document.body.appendChild(p);
   }
   return [t, $('#pgPill')];
 }
@@ -2270,7 +2268,7 @@ async function qMeta() {
   if (!list.length) { show(el, false); return; }
   el.className = 'send-q' + (bad.length ? ' warn' : '');
   el.innerHTML = bad.length
-    ? '<i class="bi bi-exclamation-triangle-fill"></i><span><b>' + bad.length + ' record' + (bad.length > 1 ? 's' : '') + ' saved, but the photos are not in Telegram yet.</b> <span class="small">' + esc(bad[0].err || 'No connection') + '</span></span><button type="button" class="btn btn-sm btn-light" id="sendQNow">Retry now</button>'
+    ? '<i class="bi bi-exclamation-triangle-fill"></i><span><b>' + bad.length + ' record' + (bad.length > 1 ? 's' : '') + ' saved, but the photos are not in Telegram yet.</b> <span class="small">' + esc(bad[0].err || 'No connection') + '</span></span><span class="d-flex flex-column gap-1 flex-none"><button type="button" class="btn btn-sm btn-light" id="sendQNow">Retry now</button><button type="button" class="btn btn-sm btn-outline-light" id="sendQSave"><i class="bi bi-download me-1"></i>Save photos</button></span>'
     : '<span class="spinner-border spinner-border-sm"></span><span>Sending photos to Telegram… ' + list.length + ' left</span>';
   show(el, true);
 }
@@ -2308,6 +2306,19 @@ document.addEventListener('click', async e => {
   if (!e.target.closest('#sendQNow')) return;
   const list = await qAll(); for (const j of list) { j.next = 0; await qPut(j); if (Q.mem) { const m = Q.mem.find(x => x.id === j.id); if (m) m.next = 0; } }
   qKick(0);
+});
+/** The photos that did not reach Telegram go to the phone: the share sheet (Save to gallery) where the phone has it, else plain downloads. */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#sendQSave'); if (!b) return;
+  busy(b, true, 'Preparing…');
+  try {
+    const bad = (await qAll()).filter(j => S.user && j.user === S.user.username && (j.tries || 0) >= Q_WARN), files = [];
+    for (const j of bad) { const bl = await qBlob(j); (bl.photos || []).forEach((src, i) => { try { const m = /^data:([^;]+);base64,(.*)$/.exec(src); if (!m) return; const bin = atob(m[2]), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); const ext = (m[1].split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace('quicktime', 'mov'); files.push(new File([u], (j.stamp || 'record') + '-' + (i + 1) + '.' + ext, { type: m[1] })); } catch (er) {} }); }
+    if (!files.length) { toast('There are no photos to save.', 'info'); }
+    else if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, title: 'Photos not sent to Telegram' }); toast('Choose "Save to gallery" or "Save image".', 'info'); } catch (er) { if (er.name !== 'AbortError') throw er; } }
+    else { files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }, i * 400)); toast(files.length + ' photo' + (files.length > 1 ? 's' : '') + ' saved to your phone (Downloads).', 'success'); }
+  } catch (ex) { toast('Could not save the photos: ' + ex.message, 'warning'); }
+  busy(b, false);
 });
 window.addEventListener('online', () => qKick(500));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qKick(500); });
@@ -3824,9 +3835,10 @@ $('#itSave').addEventListener('click', async () => {
 S.rules = { enabled: true, max: 3, days: 1 };
 const ruleText = () => 'edit up to ' + S.rules.max + (S.rules.max === 1 ? ' time' : ' times') + (S.rules.days === 1 ? ', same day only' : ', within ' + S.rules.days + ' days');
 async function loadLast() {
+  if (!S.today) { try { const c = JSON.parse(store.get('it_td_' + S.user.username) || 'null'); if (c && c.rules) { S.rules = c.rules; S.today = c.today || []; renderLast(); } } catch (e) {} }
   const [rules, today] = await Promise.all([api('getMyEditRules', S.token).catch(() => S.rules), api('getTodayRecords', S.token).catch(() => [])]);      // both at once
   if (rules) S.rules = rules; S.today = today || [];
-  renderLast();
+  renderLast(); try { store.set('it_td_' + S.user.username, JSON.stringify({ rules: S.rules, today: S.today })); } catch (e) {}
 }
 function devsOfToday(r) { return (S.today || []).filter(x => x.fields && x.fields['Main record'] === r.stamp).sort((a, b) => (parseInt(String(a.stamp).split('-').pop(), 10) || 0) - (parseInt(String(b.stamp).split('-').pop(), 10) || 0)); }
 function renderLast() {

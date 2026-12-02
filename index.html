@@ -22,7 +22,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" media="print" onload="this.media='all'">
 
-  <link href="style.css?v=189" rel="stylesheet">
+  <link href="style.css?v=191" rel="stylesheet">
 </head>
 <body>
 
@@ -68,8 +68,8 @@
   <main class="wrap">
     <h1 class="desk-title" id="deskTitle"></h1>
     <!-- Summary -->
-    <div class="card-x sum2" id="sumCard">
-      <div class="sm-h"><div><small id="sumPtLab">Points</small><div class="sm-v"><span id="sumPts">–</span><small id="sumTgt"></small></div></div><span class="sm-pill hidden" id="sumPace"></span></div>
+    <div class="card-x sum2 sm-closed" id="sumCard">
+      <div class="sm-h"><div><small id="sumPtLab">Points</small><div class="sm-v"><span id="sumPts">–</span><small id="sumTgt"></small></div></div><span class="sm-pill hidden" id="sumPace"></span><button type="button" class="sm-tog" id="sumTog" aria-label="Show details" aria-expanded="false"><i class="bi bi-chevron-down"></i></button></div>
       <div class="sm-bar hidden" id="sumBar"><i id="sumFill"></i><u id="sumTick"></u></div>
       <div class="sm-s hidden" id="sumSub"><span id="sumPct"></span><span id="sumLeft"></span></div>
       <div class="sm-l" id="sumL1"></div>
@@ -107,7 +107,6 @@
         </div>
       </div>
       <button class="btn btn-soft w-100 mb-3" id="addMerchantBtn"><i class="bi bi-plus-lg me-1"></i>Add another merchant</button>
-      <div id="subBar" class="sub-bar hidden"><div class="sb-info"><b id="sbMain">Ready</b><span id="sbSub"></span></div><button type="button" class="btn btn-brand sb-go" id="sbGo"><i class="bi bi-send me-1"></i>Submit</button></div>
       <button class="btn btn-brand w-100" id="submitBtn"><i class="bi bi-send me-1"></i>Submit activities</button>
       <div class="card-x hidden mt-3" id="lastCard">
         <div class="small text-muted mb-2" id="todayTitle">Today's records</div>
@@ -1000,7 +999,7 @@
   </div>
 </div>
 
-<div id="appVer" class="app-ver" aria-hidden="true">v1.89.0</div>
+<div id="appVer" class="app-ver" aria-hidden="true">v1.91.0</div>
 
 <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" id="toasts" style="margin-top: env(safe-area-inset-top)"></div>
 
@@ -1008,6 +1007,6 @@
 <!-- Chart.js, Leaflet and ZXing are loaded by app.js after the app is up (ensureLib), so they do not slow the first screen -->
 
 <script src="config.js" defer></script>
-<script src="app.js?v=189" defer></script>
+<script src="app.js?v=191" defer></script>
 </body>
 </html>
