@@ -22,7 +22,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" media="print" onload="this.media='all'">
 
-  <link href="style.css?v=195" rel="stylesheet">
+  <link href="style.css?v=199" rel="stylesheet">
 </head>
 <body>
 
@@ -177,6 +177,15 @@
         <div id="gbTree"></div>
       </div>
 
+      <div class="card-x hidden" id="mrCard">
+        <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
+          <div><div class="fw-bold"><i class="bi bi-clipboard-data me-1"></i>Management report</div><div class="small text-muted" id="mrPeriod"></div></div>
+          <button type="button" class="btn btn-soft btn-sm flex-none" id="mrExport"><i class="bi bi-box-arrow-up me-1"></i>Export</button>
+        </div>
+        <div class="small text-muted mb-2">Activities are grouped by the Report group set in the Activities editor. Tap a group for its breakdown.</div>
+        <div class="mr-grid" id="mrCards"></div>
+      </div>
+
       <div class="card-x hidden" id="resCard"><div class="fw-bold mb-2"><i class="bi bi-clipboard-check me-1"></i>Results</div><div id="resBody"></div></div>
 
       <div class="card-x hidden" id="chartCard">
@@ -230,7 +239,7 @@
       <div class="card-x p-0 overflow-hidden" id="recCard">
         <div class="d-flex justify-content-between align-items-center p-3 pb-2">
           <div><span class="fw-bold">Records</span> <span class="pill ms-1" id="recCount">0</span></div>
-          <div class="d-flex gap-2"><button class="btn btn-soft btn-sm" id="copyKpiBtn" title="Copy only the important columns, in activity order, for a KPI update"><i class="bi bi-clipboard-data me-1"></i>Copy KPI</button><button class="btn btn-soft btn-sm" id="copyTgBtn" title="Copy the KPI table as text that looks like a table in a Telegram message"><i class="bi bi-telegram me-1"></i>Telegram</button><button class="btn btn-soft btn-sm" id="copyBtn" title="Copy every column"><i class="bi bi-clipboard me-1"></i>Copy all</button><button class="btn btn-soft btn-sm" id="csvBtn"><i class="bi bi-download me-1"></i>CSV</button></div>
+          <div class="d-flex gap-2"><button class="btn btn-soft btn-sm" id="csvBtn"><i class="bi bi-download me-1"></i>CSV</button></div>
         </div>
         <div class="table-responsive">
           <table class="table table-hover mb-0 rec-table">
@@ -480,6 +489,12 @@
         <div class="d-flex align-items-center gap-2"><button type="button" class="btn btn-soft btn-sm" id="ccSave">Save CC</button><span class="small" id="ccMsg"></span></div>
       </div>
 
+      <div class="card-x" id="recTgCard">
+        <div class="fw-bold mb-1"><i class="bi bi-magic me-1"></i>Recommended Telegram messages</div>
+        <div class="small text-muted mb-2">Gives every activity a message that fits what it does (boxes, returned items, stock, devices, QR counts, review). An activity that already has its own message is kept.</div>
+        <div class="d-flex align-items-center gap-2 flex-wrap"><button type="button" class="btn btn-brand btn-sm" id="recAll">Apply to activities without their own message</button><span class="small" id="recMsg"></span></div>
+      </div>
+
       <div class="card-x" id="tgCard">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <div class="fw-bold"><i class="bi bi-telegram me-1"></i>Telegram settings</div>
@@ -510,11 +525,13 @@
 
       <div class="card-x hidden" id="signCard">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="fw-bold"><i class="bi bi-box-arrow-in-right me-1"></i>Sign-in log</div>
+          <div class="fw-bold"><i class="bi bi-box-arrow-in-right me-1"></i>Active now &amp; failed sign-ins</div>
           <button class="btn btn-soft btn-sm" id="signReload" aria-label="Reload"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
+        <div id="signActive" class="mb-3"></div>
+        <div class="form-label mb-1">Failed sign-ins</div>
         <input class="form-control form-control-sm mb-2" id="signQ" placeholder="Search staff, device…" autocomplete="off">
-        <div class="chips mb-2" id="signChips"><button type="button" class="chip active" data-f="all">All</button><button type="button" class="chip" data-f="Signed in">Signed in</button><button type="button" class="chip" data-f="Failed">Failed</button><button type="button" class="chip" data-f="today">Today</button></div>
+        <div class="chips mb-2" id="signChips"><button type="button" class="chip active" data-f="all">All</button><button type="button" class="chip" data-f="today">Today</button></div>
         <div id="signList"></div>
       </div>
     </section>
@@ -849,6 +866,23 @@
 </div>
 
 <!-- Categories editor (admin) -->
+<div class="modal fade" id="mrModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-box-arrow-up me-1"></i>Export report</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <div class="small text-muted mb-2" id="mrScope"></div>
+      <div class="form-label mb-1">Templates</div><div class="chips mb-3" id="mrTpls"></div>
+      <div class="form-label mb-1">Groups to include</div><div class="chips mb-3" id="mrGroups"></div>
+      <div class="form-label mb-1">Layout</div><div class="chips mb-2" id="mrLayout"></div>
+      <div class="mb-3" id="mrSplitW"><div class="form-label mb-1">Split the summary by</div><div class="chips" id="mrSplit"></div></div>
+      <div class="mb-3 hidden" id="mrColsW"><div class="form-label mb-1">Columns</div><div class="chips" id="mrCols"></div></div>
+      <div class="form-label mb-1">Format</div><div class="chips mb-3" id="mrFmt"></div>
+      <div class="d-flex gap-2"><input class="form-control form-control-sm" id="mrTplName" maxlength="30" placeholder="Template name"><button type="button" class="btn btn-soft btn-sm flex-none" id="mrTplSave">Save as template</button></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-primary" id="mrGo"><i class="bi bi-download me-1"></i>Export</button></div>
+  </div></div>
+</div>
+<datalist id="grpList"></datalist>
 <div class="modal fade" id="catModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ce-modal">
     <div class="modal-content" style="border-radius:20px">
@@ -999,7 +1033,7 @@
   </div>
 </div>
 
-<div id="appVer" class="app-ver" aria-hidden="true">v1.94.1</div>
+<div id="appVer" class="app-ver" aria-hidden="true">v1.97.0</div>
 
 <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" id="toasts" style="margin-top: env(safe-area-inset-top)"></div>
 
@@ -1007,6 +1041,6 @@
 <!-- Chart.js, Leaflet and ZXing are loaded by app.js after the app is up (ensureLib), so they do not slow the first screen -->
 
 <script src="config.js" defer></script>
-<script src="app.js?v=195" defer></script>
+<script src="app.js?v=199" defer></script>
 </body>
 </html>
