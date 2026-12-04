@@ -2845,9 +2845,8 @@ function mrModel() {
   });
   const list = Array.from(m.values()).sort((x, y) => grpRank(x.g) - grpRank(y.g) || (x.g < y.g ? -1 : 1));
   list.forEach(e => {
-    const am = new Map(); e.rows.forEach(a => { const k = a.type + '|' + a.activity; const o = am.get(k) || { type: a.type, activity: a.activity, n: 0 }; o.n += a.count; am.set(k, o); });
-    const acts = Array.from(am.values()), dup = {}; acts.forEach(o => { dup[o.activity] = (dup[o.activity] || 0) + 1; });
-    e.acts = acts.map(o => ({ label: dup[o.activity] > 1 ? shortName(o.type) + ' · ' + o.activity : o.activity, n: o.n })).sort((x, y) => y.n - x.n || (x.label < y.label ? -1 : 1));
+    const am = new Map(); e.rows.forEach(a => { const k = a.type + '|' + (a.sub || '') + '|' + a.activity; const o = am.get(k) || { type: a.type, sub: a.sub || '', activity: a.activity, n: 0 }; o.n += a.count; am.set(k, o); });
+    e.acts = Array.from(am.values()).map(o => ({ label: o.activity, meta: shortName(o.type) + (o.sub ? ' · ' + o.sub : ''), n: o.n })).sort((x, y) => y.n - x.n || (x.label < y.label ? -1 : 1));
   });
   return { list, total };
 }
@@ -2860,7 +2859,7 @@ function mrRender() {
   $('#mrCards').innerHTML = m.list.map(e => {
     const pct = m.total ? Math.round(e.n / m.total * 100) : 0;
     return '<details class="mr-c"><summary><div class="mr-t">' + esc(e.g) + '</div><div class="mr-n">' + nfmt(e.n) + ' <span class="small text-muted fw-normal">' + pct + '%</span></div><div class="mr-bar"><i style="width:' + Math.max(e.n ? 2 : 0, pct) + '%"></i></div>' +
-      e.acts.map(o => '<div class="mr-l"><span>' + esc(o.label) + '</span><b>' + nfmt(o.n) + '</b></div>').join('') + '</summary>' +
+      e.acts.map(o => '<div class="mr-l"><span>' + esc(o.label) + '<small class="d-block text-muted" style="font-size:.72rem;line-height:1.15">' + esc(o.meta) + '</small></span><b>' + nfmt(o.n) + '</b></div>').join('') + '</summary>' +
       sect('BY SUB CATEGORY', by(e.rows.filter(a => a.sub), 'sub', '')) + (isAdminOrMulti() ? sect('BY BRANCH', by(e.rows, 'branch', '(no branch)')) : '') + sect('BY STAFF', by(e.rows, 'user', '(none)')) + '</details>';
   }).join('');
 }
