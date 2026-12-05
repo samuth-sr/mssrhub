@@ -47,8 +47,11 @@ function retNorm(r) {      // Returned items: { on, items: [{ n, s: linked to St
   (Array.isArray(r.items) ? r.items : []).forEach(x => { const n = retClean([x && x.n])[0]; if (!n || seen[n.toLowerCase()] || items.length >= 30) return; seen[n.toLowerCase()] = 1; items.push({ n, s: !!(x && x.s) }); });
   return items.length ? { on: true, items } : null;
 }
+/** Point changes: [{ d, pt, ptFail, ptOther }] by date; the points an activity gives on a date. */
+const ptSchedClean = (l, rev) => { const seen = {}, n = v => { v = Math.round(+v * 100) / 100; return v > 0 ? Math.min(10000, v) : 0; }; return (Array.isArray(l) ? l : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '').slice(0, 10)) && !seen[String(x.d).slice(0, 10)] && (seen[String(x.d).slice(0, 10)] = 1)).slice(0, 12).map(x => { const o = { d: String(x.d).slice(0, 10), pt: n(x.pt), ptFail: n(x.ptFail) }; if (rev) o.ptOther = n(x.ptOther); return o; }).sort((p, q) => p.d < q.d ? -1 : 1); };
+const ptOn = (a, k, d) => { d = d || ymd(new Date()); let best = null; ((a && a.ptSched) || []).forEach(x => { if (x.d <= d && (!best || x.d > best.d)) best = x; }); return best ? (+best[k] || 0) : (a && +a[k]) || 0; };
 function normAct(cat, a) {
-  const o = { n: a.n }; { const g = String(a.grp || '').replace(/[|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if (g) o.grp = g; } if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.review && a.ptOther > 0) o.ptOther = +a.ptOther; if (!a.review && Array.isArray(a.bonus)) { const bn = a.bonus.filter(b => b && b.t && b.a && +b.pt > 0).slice(0, 5).map(b => ({ t: b.t, a: b.a, pt: +b.pt })); if (bn.length) o.bonus = bn; } if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
+  const o = { n: a.n }; { const ps = ptSchedClean(a.ptSched, !!a.review); if (ps.length) o.ptSched = ps; } if (a.dist && a.dist.on === true) o.dist = { on: true, steps: (Array.isArray(a.dist.steps) ? a.dist.steps : []).slice(0, 6).map(x => ({ km: Math.round(+x.km * 10) / 10 || 0, pt: Math.round(+x.pt * 100) / 100 || 0 })) }; { const g = String(a.grp || '').replace(/[|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if (g) o.grp = g; } if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.review && a.ptOther > 0) o.ptOther = +a.ptOther; if (!a.review && Array.isArray(a.bonus)) { const bn = a.bonus.filter(b => b && b.t && b.a && +b.pt > 0).slice(0, 5).map(b => ({ t: b.t, a: b.a, pt: +b.pt })); if (bn.length) o.bonus = bn; } if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
   { const sl = Array.isArray(a.subs) ? a.subs.map(String) : (a.sub ? [String(a.sub)] : []), su = sl.filter((x, i) => sl.indexOf(x) === i); if (su.length && !(su.length === 1 && su[0] === '')) o.subs = su; }      // sub categories it appears under ('' = also stand-alone)
   if (+a.minPh > 0) o.minPh = Math.min(MAX_PHOTOS, Math.floor(+a.minPh));
   if (a.bulk === true) o.bulk = true;      // bulk KPI log: not on the New tab, logged from the Points tab
@@ -1928,6 +1931,7 @@ $('#submitBtn').addEventListener('click', async () => {
     if (!loc && needLoc) toast('Location was not available, so it was not added to Telegram.', 'warning');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     doneSheet(r, items); sbPaint();
+    distAfter(r.stamps, items);
     loadSummary(); loadLast();
   } catch (e) { pgEnd('Not saved', 'bad', 2500); if (!e.net) S.batchId = null; toast(e.message + (e.net ? ' If you retry, nothing is saved twice.' : ''), 'danger'); }
   S.submitting = false; busy(btn, false);
@@ -1941,6 +1945,14 @@ function sbPaint() {
   }, 200);
 }
 $('#pane-new').addEventListener('change', sbPaint);
+/** After a submit: when an activity has distance points, measure the road distance in the background (the submit never waits for it). */
+function distAfter(stamps, items) {
+  try {
+    if (!stamps || !stamps.length || !items.some(i => { const d = actDef(i.type, i.activity); return d && d.dist && d.dist.on; })) return;
+    const run = n => api('calcDistance', S.token, { stamps }).then(() => { setTimeout(() => { try { loadLast(); } catch (e) {} }, 300); }).catch(() => { if (n < 2) setTimeout(() => run(n + 1), 8000); });
+    setTimeout(() => run(0), 1500);
+  } catch (e) {}
+}
 function doneSheet(r, items) {
   const n = (r && r.saved) || items.length, act = items[0] && items[0].activity;
   $('#dsTitle').textContent = n > 1 ? n + ' records saved' : 'Record saved';
@@ -2535,6 +2547,7 @@ function recDetail(r) {
     .concat(r.review && r.review.status ? [['Review', r.review.status + (r.review.by ? ' · ' + r.review.by : '') + (r.review.time ? ' · ' + r.review.time : '')], ['Review note', r.review.note]] : []);
   const fl = r.fields && Object.keys(r.fields).length ? Object.keys(r.fields).map(k => [k, r.fields[k]]) : (r.extra ? [['Fields', r.extra]] : []);
   const cells = it.concat(fl).filter(x => x[1] !== '' && x[1] != null).map(x => '<div class="rd-i"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>');
+  { const f = r.fields || {}; if (f['Road km']) cells.push('<div class="rd-i"><span>Distance</span><b>📍 ' + (f['Km est'] ? '~' : '') + esc(f['Road km']) + ' km' + (+f['Distance bonus'] > 0 ? ' · +' + esc(f['Distance bonus']) + ' distance points' : '') + '</b></div>'); }
   const loc = locLink(r.loc); if (loc) cells.push('<div class="rd-i"><span>Location</span><b>' + loc + ' ' + esc(String(r.loc).split(' | ')[0].replace(/,?\s*-?\d+(\.\d+)?,-?\d+(\.\d+)?$/, '')) + '</b></div>');
   const dv = (r._devs || []).length ? '<div class="dev-list mt-2"><div class="form-label mb-1">Devices (' + (r._devs.length + 1) + ')</div>' + [r].concat(r._devs).map((d, k) => '<div class="dev-li"><b>' + (k + 1) + '</b><span>' + esc([d.merchant, d.mid ? midLabelFor(d.type, d.mid) + ' ' + d.mid : '', d.tid ? 'TID ' + d.tid : '', d.serial ? 'S/N ' + d.serial : ''].filter(Boolean).join(' · ') || '—') + '</span></div>').join('') + '</div>' : '';
   return cells.length ? '<div class="rd-grid">' + cells.join('') + '</div>' + dv : '<div class="text-muted small">No more details.</div>' + dv;
@@ -2824,6 +2837,58 @@ $('#gbDims').addEventListener('click', e => {
   S.gb = S.gb.includes(k) ? S.gb.filter(x => x !== k) : S.gb.concat(k); gbPut(); gbRender();
 });
 $('#gbReset').onclick = () => { S.gb = ['branch', 'user', 'type']; gbPut(); gbRender(); };
+/* ---- Branch locations (admin) + road distance report ---- */
+async function loadBranchLocs() {
+  const card = $('#brCard'); show(card, !!(S.user && S.user.role === 'Admin')); if (!S.user || S.user.role !== 'Admin') return;
+  try {
+    const r = await api('getBranchLocs', S.token); S.brLocs = r.locs || {};
+    $('#brList').innerHTML = r.branches.length ? r.branches.map(b => { const l = S.brLocs[b.toUpperCase()]; return '<div class="d-flex align-items-center gap-2 mb-2" data-b="' + esc(b) + '"><b style="min-width:70px">' + esc(b) + '</b><input class="form-control form-control-sm br-in" placeholder="11.5564, 104.9282" value="' + (l ? l[0] + ', ' + l[1] : '') + '"><button type="button" class="btn btn-soft btn-sm flex-none br-here"><i class="bi bi-geo-alt-fill me-1"></i>Here</button></div>'; }).join('') : '<div class="small text-muted">No branches yet. Give staff a branch first.</div>';
+  } catch (e) {}
+}
+$('#brList').addEventListener('click', e => {
+  const b = e.target.closest('.br-here'); if (!b) return; const inp = $('.br-in', b.closest('[data-b]'));
+  if (!navigator.geolocation) { toast('This device cannot share its location.', 'warning'); return; }
+  navigator.geolocation.getCurrentPosition(p => { inp.value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); }, () => toast('Could not get the location. Allow location, or paste the coordinates.', 'warning'), { enableHighAccuracy: true, timeout: 15000 });
+});
+$('#brSave').addEventListener('click', async () => {
+  const o = {}; let bad = '';
+  $$('#brList [data-b]').forEach(row => { const v = $('.br-in', row).value.trim(); if (!v) return; const m = /^(-?\d{1,3}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(v); if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) bad = bad || row.dataset.b; else o[row.dataset.b] = [+m[1], +m[2]]; });
+  if (bad) { toast('Check the coordinates of ' + bad + ': use "latitude, longitude".', 'danger'); return; }
+  const btn = $('#brSave'); busy(btn, true, 'Saving…');
+  try { await api('saveBranchLocs', S.token, o); toast('Branch locations saved.', 'success'); loadBranchLocs(); } catch (e) { toast(e.message || 'Could not save.', 'danger'); }
+  busy(btn, false);
+});
+const farGet = () => { const v = +localStorage.getItem('it_far'); return v > 0 ? v : 30; };
+/** Distance part of the management report: from the records of the period that have a road distance. */
+function mrDistRender() {
+  const box = $('#mrDist'); if (!box) return;
+  const rows = (S.rows || []).filter(r => r.fields && r.fields['Road km'] && !r.fields['Main record']), far = farGet();
+  const withLoc = (S.rows || []).filter(r => !(r.fields && r.fields['Main record'])).length;
+  let html = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><div class="fw-bold"><i class="bi bi-signpost-2 me-1"></i>Distance from branch</div><div class="d-flex align-items-center gap-2"><span class="small text-muted">Far over</span><input class="form-control form-control-sm" id="mrFar" type="number" min="1" style="max-width:76px" value="' + far + '"><span class="small text-muted">km</span><button type="button" class="btn btn-soft btn-sm" id="mrCalc"><i class="bi bi-arrow-repeat me-1"></i>Calculate road distances</button></div></div>';
+  if (!rows.length) html += '<div class="small text-muted">No road distance yet for this period (' + nfmt(withLoc) + ' records). Set the branch locations in the Staff tab, then tap Calculate.</div>';
+  else {
+    const km = r => +r.fields['Road km'] || 0, tot = rows.reduce((s, r) => s + km(r), 0), mx = rows.reduce((m, r) => Math.max(m, km(r)), 0), nf = rows.filter(r => km(r) > far).length, est = rows.filter(r => r.fields['Km est']).length;
+    html += '<div class="kpi-row mb-2"><div class="kpi"><div class="k-l">Average</div><div class="k-v">' + (tot / rows.length).toFixed(1) + ' km</div><div class="k-s">' + nfmt(rows.length) + ' of ' + nfmt(withLoc) + ' records</div></div><div class="kpi"><div class="k-l">Longest</div><div class="k-v">' + mx.toFixed(1) + ' km</div><div class="k-s"> </div></div><div class="kpi"><div class="k-l">Far (over ' + far + ' km)</div><div class="k-v">' + nfmt(nf) + '</div><div class="k-s">records</div></div><div class="kpi"><div class="k-l">Total</div><div class="k-v">' + nfmt(Math.round(tot)) + ' km</div><div class="k-s">' + (est ? est + ' estimated (~)' : 'by road') + '</div></div></div>';
+    const q = new Map(); rows.forEach(r => { const k = (r.branch && r.branch !== '(none)' ? r.branch + ' · ' : '') + r.user, o = q.get(k) || { n: 0, s: 0, f: 0 }; o.n++; o.s += km(r); if (km(r) > far) o.f++; q.set(k, o); });
+    html += '<table class="table table-sm mb-0"><thead><tr><th>Branch / Staff</th><th class="text-end">Records</th><th class="text-end">Average km</th><th class="text-end">Total km</th><th class="text-end">Far</th></tr></thead><tbody>' + Array.from(q.entries()).sort((x, y) => y[1].s - x[1].s).slice(0, 30).map(([k, o]) => '<tr><td>' + esc(k) + '</td><td class="text-end">' + o.n + '</td><td class="text-end">' + (o.s / o.n).toFixed(1) + '</td><td class="text-end">' + Math.round(o.s) + '</td><td class="text-end">' + o.f + '</td></tr>').join('') + '</tbody></table>';
+  }
+  box.innerHTML = html;
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'mrFar') { localStorage.setItem('it_far', String(Math.max(1, +e.target.value || 30))); mrDistRender(); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#mrCalc'); if (!b) return;
+  busy(b, true, 'Measuring…'); let done = 0, noLoc = 0, guard = 0;
+  try {
+    for (;;) {
+      const r = await api('calcDistance', S.token, { from: S.period.from || '', to: S.period.to || '' });
+      done += r.done.length; noLoc = r.noLoc; toast('Measured ' + done + ' record(s)' + (r.left ? ', ' + r.left + ' more…' : '') + '.', 'info');
+      if (!r.left || !r.done.length || ++guard > 30) break;
+    }
+    toast('Done: ' + done + ' record(s) measured' + (noLoc ? '. ' + noLoc + ' skipped (no GPS location or the branch has no location)' : '') + '.', 'success');
+    await loadRecords();
+  } catch (er) { toast(er.message || 'Could not measure.', 'danger'); }
+  busy(b, false);
+});
 /* ---- Management report: records grouped by the Report group of each activity / sub category, with flexible export ---- */
 /** The report group of a record: its sub category's group if it has one, else its activity's group, else "Other". */
 function grpOf(type, sub, act) {
@@ -2862,6 +2927,7 @@ function mrRender() {
       e.acts.map(o => '<div class="mr-l"><span>' + esc(o.label) + '<small class="d-block text-muted" style="font-size:.72rem;line-height:1.15">' + esc(o.meta) + '</small></span><b>' + nfmt(o.n) + '</b></div>').join('') + '</summary>' +
       sect('BY SUB CATEGORY', by(e.rows.filter(a => a.sub), 'sub', '')) + (isAdminOrMulti() ? sect('BY BRANCH', by(e.rows, 'branch', '(no branch)')) : '') + sect('BY STAFF', by(e.rows, 'user', '(none)')) + '</details>';
   }).join('');
+  try { mrDistRender(); } catch (e) { console.error(e); }
 }
 /* --- export --- */
 const MR_DEF_COLS = ['Report Group', 'Installed/Action Date', 'Category', 'Sub Category', 'Activity', 'Merchant Name', 'MID', 'TID', 'Staff'];
@@ -3129,7 +3195,7 @@ $('#signReload').addEventListener('click', loadSignLog);
 $('#signChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.signF = b.dataset.f; $$('#signChips .chip').forEach(x => x.classList.toggle('active', x === b)); renderSignLog(); });
 async function loadUsers() {
   $('#userList').innerHTML = '<div class="empty"><span class="spinner-border spinner-border-sm"></span></div>';
-  loadTelegram(); loadSignLog();
+  loadTelegram(); loadSignLog(); loadBranchLocs();
   api('getAccessCfg', S.token).then(c => { S.acc = c; renderAccCfg(); if (S.users) renderUsers(S.users); }).catch(() => {});
   try { renderUsers(await api('listUsers', S.token)); } catch (e) { toast(e.message, 'danger'); }
 }
@@ -3386,6 +3452,23 @@ function ceBonus(t, a, ai) {
   const opts = b => catDraft.map((c, ci) => (c.acts || []).map((x, xi) => c === t && xi === ai || !c.name || !x.n ? '' : '<option value="' + ci + ':' + xi + '"' + (b && b.t === c.name && b.a === x.n ? ' selected' : '') + '>' + esc(c.name + ' · ' + x.n) + '</option>').join('')).join('');
   return '<div class="ce-bn mt-2"><div class="small text-muted">Also earns points for other activities <span class="fw-normal">(every successful record, e.g. Print QR +2)</span></div>' + (a.bonus || []).map((b, bi) => '<div class="d-flex gap-1 mb-1 align-items-center" data-bi="' + bi + '"><select class="form-select form-select-sm a-bn-sel"><option value="">Choose…</option>' + opts(b) + '</select><input class="form-control form-control-sm a-bn-pt" style="max-width:76px" type="number" min="0" max="10000" step="0.5" value="' + (b.pt || '') + '" placeholder="pts"><button type="button" class="btn btn-sm btn-outline-danger a-bn-del" aria-label="Remove">✕</button></div>').join('') + ((a.bonus || []).length < 5 ? '<button type="button" class="chip a-bn-add">+ Add activity</button>' : '') + '</div>';
 }
+/** Admin: point changes with an effective date. */
+function ceSched(a) {
+  const l = a.ptSched || [], today = ymd(new Date()), now = ptOn(a, 'pt', today), nowF = ptOn(a, 'ptFail', today), nowO = ptOn(a, 'ptOther', today), cur = l.filter(x => x.d <= today).pop();
+  const inp = (c, v, ph) => '<input class="form-control form-control-sm ' + c + '" type="number" min="0" max="10000" step="0.5" placeholder="' + ph + '" value="' + (v || '') + '" style="max-width:84px">';
+  return '<div class="ce-sched mt-2"><div class="small text-muted">Point changes with an effective date <span class="fw-normal">(from that day on, new records earn these points)</span></div>' +
+    '<div class="small mb-1"><span class="chip active" style="cursor:default">Now' + (cur ? ' · effective ' + esc(fmtD(cur.d)) : ' · the points above') + ': ' + now + (a.res && a.res.on ? ' / fail ' + nowF : '') + (a.review ? ' / other ' + nowO : '') + '</span></div>' +
+    l.map((x, i) => '<div class="d-flex flex-wrap align-items-center gap-1 mb-1" data-pi="' + i + '"><input type="date" class="form-control form-control-sm a-sd" value="' + esc(x.d) + '" style="max-width:150px">' + inp('a-sp', x.pt, 'Success') + (a.res && a.res.on ? inp('a-spf', x.ptFail, 'Failed') : '') + (a.review ? inp('a-spo', x.ptOther, 'Other') : '') + '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-sdel" aria-label="Remove change"><i class="bi bi-x"></i></button></div>').join('') +
+    '<button type="button" class="btn btn-soft btn-sm a-sadd"><i class="bi bi-plus-lg me-1"></i>Schedule a change</button></div>';
+}
+/** Admin: extra points when the activity location is far from the staff's branch (road distance). */
+function ceDist(a) {
+  const d = a.dist || { on: false, steps: [] };
+  return '<div class="ce-dist mt-2"><div class="ce-sw a-dtog' + (d.on ? ' on' : '') + '" role="switch" tabindex="0"><span class="sw"></span>Distance points <span class="fw-normal text-muted">(extra points for far locations, road distance from the staff\'s branch)</span></div>' +
+    (d.on ? '<div class="small text-muted mt-1">The highest step reached counts (steps are not added together). Branch locations are set in the Staff tab.</div>' +
+      (d.steps || []).map((x, i) => '<div class="d-flex align-items-center flex-wrap gap-1 mb-1 mt-1" data-di="' + i + '"><span class="small">Farther than</span><input class="form-control form-control-sm a-dk" type="number" min="0" step="0.5" value="' + (x.km || '') + '" style="max-width:84px"><span class="small">km → +</span><input class="form-control form-control-sm a-dp" type="number" min="0" step="0.5" value="' + (x.pt || '') + '" style="max-width:84px"><span class="small">points</span><button type="button" class="btn btn-sm btn-outline-danger border-0 a-ddel" aria-label="Remove step"><i class="bi bi-x"></i></button></div>').join('') +
+      ((d.steps || []).length < 6 ? '<button type="button" class="btn btn-soft btn-sm a-dadd"><i class="bi bi-plus-lg me-1"></i>Add distance step</button>' : '') : '') + '</div>';
+}
 function ceActPanel(t, ti, a, ai) {
   const nm = '<div class="ce-title"><input class="a-name ce-name" maxlength="40" placeholder="Activity name" value="' + esc(a.n) + '"><span class="ce-sub">· ' + esc(t.name) + ' · code</span><input class="a-code ce-code" maxlength="4" placeholder="–" title="Optional code added to the record ID" value="' + esc(a.code || '') + '"></div>';
   return '<div class="ce-pane" data-ti="' + ti + '"><div data-ai="' + ai + '" class="ce-act">' + ceHead(nm) +
@@ -3402,7 +3485,7 @@ function ceActPanel(t, ti, a, ai) {
       '<div class="input-group input-group-sm"><input class="form-control a-gvin" maxlength="40" placeholder="Or type a name (record only), e.g. AC Power Cable"><button type="button" class="btn btn-soft a-gvadd">Add</button></div>' +
       '<div class="text-muted mt-2">Record only = only written on the record (for sets that go with the POS / SB). Stock = 1 is also cut from Stock. Nothing is given when the result is Unsuccessful.</div></div>' : '') +
     (a.vt && a.vt.on ? '<div class="ce-dev small"><div class="ce-lab">VISIT TYPES AND POINTS <span class="fw-normal text-muted">(blank points = the activity\'s normal points)</span></div><div class="d-flex align-items-center gap-2 mb-2"><span class="text-muted">Box name (form and Telegram)</span><input class="form-control form-control-sm a-vtname" maxlength="30" placeholder="Visit type" value="' + esc(a.vt.name || '') + '"></div>' + (a.vt.o || []).map((x, k) => '<div class="row g-2 align-items-end mb-1" data-vk="' + k + '"><div class="col-5"><div class="text-muted">Name</div><input class="form-control form-control-sm a-vtn" maxlength="30" value="' + esc(x.n) + '"></div><div class="col-3"><div class="text-muted">Successful</div><input class="form-control form-control-sm a-vtp" type="number" min="0" step="0.5" value="' + (x.p || '') + '"></div><div class="col-3"><div class="text-muted">Unsuccessful</div><input class="form-control form-control-sm a-vtf" type="number" min="0" step="0.5" value="' + (x.pf || '') + '"></div><div class="col-1">' + ((a.vt.o || []).length > 2 ? '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-vtdel" aria-label="Remove"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>').join('') + ((a.vt.o || []).length < 4 ? '<button type="button" class="btn btn-soft btn-sm mt-1 a-vtadd"><i class="bi bi-plus-lg me-1"></i>Add visit type</button>' : '') + '</div>' : '') +
-    '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div>' + (a.review ? '<div class="row g-2 mt-0"><div class="col-12"><div class="small text-muted">Needs review: the record earns <b>no points while Pending</b>. Approved = the points above.<br>Other points (Rejected, or closed by the staff)</div><input class="form-control form-control-sm a-pto" type="number" min="0" max="10000" step="0.5" value="' + (a.ptOther || '') + '"></div></div>' : '') + ceBonus(t, a, ai) + '<div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div>' +
+    '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div>' + (a.review ? '<div class="row g-2 mt-0"><div class="col-12"><div class="small text-muted">Needs review: the record earns <b>no points while Pending</b>. Approved = the points above.<br>Other points (Rejected, or closed by the staff)</div><input class="form-control form-control-sm a-pto" type="number" min="0" max="10000" step="0.5" value="' + (a.ptOther || '') + '"></div></div>' : '') + ceBonus(t, a, ai) + ceSched(a) + ceDist(a) + '<div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div>' +
       '<div class="d-flex align-items-center gap-2 mt-2"><button type="button" class="chip a-bulk' + (a.bulk ? ' active' : '') + '">Bulk KPI log</button><span class="small text-muted">' + (a.bulk ? 'On: hidden from the New tab. Staff log it from the Points tab (one merchant per line).' : 'Off: normal activity on the New tab.') + '</span></div></div>' +
     (a.dev ? '<div class="ce-dev small"><div class="ce-lab">MULTIPLE DEVICES</div><div class="d-flex align-items-center gap-2 mb-2"><span>Most devices in one submit</span><input class="form-control form-control-sm a-devmax" type="number" min="2" max="10" style="width:80px" value="' + (a.devMax || 10) + '"></div><div class="small text-muted fw-bold">POINTS WHEN MORE THAN ONE DEVICE</div><span class="fl-seg mb-1">' + [['', 'Main point × devices'], ['fixed', 'One point for the whole activity']].map(p => '<button type="button" class="a-devpts' + ((a.devPts || '') === p[0] ? ' active' : '') + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span>' + (a.devPts === 'fixed' ? '<div class="d-flex align-items-center gap-2"><span>Points for the whole activity</span><input class="form-control form-control-sm a-ptm" type="number" min="0" max="10000" step="0.5" style="width:90px" value="' + (a.ptMulti || '') + '"></div>' : '') + '<div class="text-muted mt-1">One device always earns the activity\'s normal point.</div><div class="small text-muted fw-bold mt-2">FIELDS: SHARED WITH DEVICE 1, OR EACH DEVICE HAS ITS OWN</div>' + DEV_KEYS.filter(k => devAvail(a, k)).map(k => '<div class="d-flex align-items-center justify-content-between py-1 border-bottom"><span>' + esc(FIELD_NAMES[k] || DEV_NAMES[k]) + '</span><span class="fl-seg">' + [[0, 'Shared'], [1, 'Each']].map(p => '<button type="button" class="a-de' + ((devDe(a).includes(k) ? 1 : 0) === p[0] ? ' active' : '') + '" data-k="' + k + '" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</span></div>').join('') + '<div class="text-muted mt-1">Photos, location, date and all other boxes are always shared.</div></div>' : '') +
     (a.res && a.res.on ? '<div class="ce-res"><div class="ce-lab">UNSUCCESSFUL REASONS <span class="fw-normal text-muted">(one per line; staff choose one)</span></div><textarea class="form-control form-control-sm a-resr" rows="5" maxlength="1500">' + esc((a.res.r || []).join('\n')) + '</textarea><div class="chips mt-2"><button type="button" class="chip a-res-o' + (a.res.o !== false ? ' active' : '') + '">Allow “Other” with a note</button></div>' + resBoxRows(a) + '<div class="small text-muted mt-1">Serial number and stock boxes are always skipped, and no stock is taken, when a record is Unsuccessful.</div></div>' : '') +
@@ -3513,6 +3596,8 @@ $('#catList').addEventListener('input', e => {
   else if (e.target.classList.contains('a-devmax')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], v = Math.floor(+e.target.value); if (v >= 2 && v <= 10) a.devMax = v; }
   else if (e.target.classList.contains('a-ptm')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], v = Math.round(+e.target.value * 100) / 100; if (v > 0) a.ptMulti = Math.min(10000, v); else delete a.ptMulti; }
   else if (e.target.classList.contains('a-bn-pt')) { const x = t.acts[+e.target.closest('[data-ai]').dataset.ai], b = x.bonus[+e.target.closest('[data-bi]').dataset.bi], v = Math.round(+e.target.value * 100) / 100; b.pt = v > 0 ? Math.min(10000, v) : 0; }
+  else if (e.target.closest('[data-di]') && /\ba-(dk|dp)\b/.test(e.target.className)) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], x = a.dist.steps[+e.target.closest('[data-di]').dataset.di], v = Math.round(+e.target.value * 100) / 100; x[/\ba-dk\b/.test(e.target.className) ? 'km' : 'pt'] = v > 0 ? v : 0; }
+  else if (e.target.closest('[data-pi]') && /\ba-(sd|sp|spf|spo)\b/.test(e.target.className)) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], x = a.ptSched[+e.target.closest('[data-pi]').dataset.pi], c = e.target.className, v = Math.round(+e.target.value * 100) / 100; if (/\ba-sd\b/.test(c)) x.d = e.target.value; else x[/\ba-spf\b/.test(c) ? 'ptFail' : /\ba-spo\b/.test(c) ? 'ptOther' : 'pt'] = v > 0 ? Math.min(10000, v) : 0; }
   else if (e.target.classList.contains('a-pt') || e.target.classList.contains('a-ptf') || e.target.classList.contains('a-pto')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai], k = e.target.classList.contains('a-pt') ? 'pt' : e.target.classList.contains('a-pto') ? 'ptOther' : 'ptFail', v = Math.round(+e.target.value * 100) / 100; if (v > 0) a[k] = Math.min(10000, v); else delete a[k]; }
   else if (e.target.classList.contains('a-resr')) { const a = t.acts[+e.target.closest('[data-ai]').dataset.ai]; if (a.res) a.res.r = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); }
   else if (e.target.classList.contains('a-code')) t.acts[+e.target.closest('[data-ai]').dataset.ai].code = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -3565,6 +3650,11 @@ $('#catList').addEventListener('click', e => {
   else if (e.target.closest('.s-add')) { t.subs = t.subs || []; if (t.subs.length >= 12) { toast('At most 12 sub categories.', 'warning'); return; } t.subs.push({ n: '', code: '' }); renderCatEditor(); }
   else if (e.target.closest('.s-del')) { const gone = t.subs.splice(+e.target.closest('[data-si]').dataset.si, 1)[0]; t.acts.forEach(a => { if (gone && a.subs) { a.subs = a.subs.filter(x => x !== gone.n); if (!a.subs.length) delete a.subs; } }); renderCatEditor(); }
   else if (e.target.closest('.c-addact')) { { const na = normAct({}, { n: '' }); na.f.photo = 2; t.acts.push(na); } renderCatEditor(); }
+  else if (e.target.closest('.a-dtog')) { const x = t.acts[ai]; if (x.dist && x.dist.on) x.dist.on = false; else x.dist = { on: true, steps: (x.dist && x.dist.steps && x.dist.steps.length) ? x.dist.steps : [{ km: 20, pt: 1 }] }; renderCatEditor(); }
+  else if (e.target.closest('.a-dadd')) { const x = t.acts[ai]; x.dist.steps.push({ km: 0, pt: 0 }); renderCatEditor(); }
+  else if (e.target.closest('.a-ddel')) { const x = t.acts[ai]; x.dist.steps.splice(+e.target.closest('[data-di]').dataset.di, 1); renderCatEditor(); }
+  else if (e.target.closest('.a-sadd')) { const x = t.acts[ai]; x.ptSched = x.ptSched || []; const d = new Date(); d.setDate(d.getDate() + 1); x.ptSched.push({ d: ymd(d), pt: x.pt || 0, ptFail: x.ptFail || 0, ptOther: x.ptOther || 0 }); renderCatEditor(); }
+  else if (e.target.closest('.a-sdel')) { const x = t.acts[ai]; x.ptSched.splice(+e.target.closest('[data-pi]').dataset.pi, 1); if (!x.ptSched.length) delete x.ptSched; renderCatEditor(); }
   else if (e.target.closest('.a-bn-add')) { const x = t.acts[ai]; x.bonus = x.bonus || []; x.bonus.push({ t: '', a: '', pt: 0 }); renderCatEditor(); }
   else if (e.target.closest('.a-bn-del')) { const x = t.acts[ai]; x.bonus.splice(+e.target.closest('[data-bi]').dataset.bi, 1); if (!x.bonus.length) delete x.bonus; renderCatEditor(); }
   else if (e.target.closest('.a-del')) { t.acts.splice(ai, 1); catSel.view = 'act'; renderCatEditor(); }
@@ -4452,7 +4542,7 @@ function bkParse(txt) {
 }
 function bkActs() { const t = typeDef($('#bkType').value); return t ? t.acts.filter(a => a.bulk) : []; }
 function bkPaint() {
-  const n = bkParse($('#bkText').value).length, a = bkActs().find(x => x.n === $('#bkAct').value), pt = a && a.pt ? a.pt : 0;
+  const n = bkParse($('#bkText').value).length, a = bkActs().find(x => x.n === $('#bkAct').value), pt = a ? ptOn(a, 'pt') : 0;
   $('#bkCount').textContent = n ? n + (n === 1 ? ' line' : ' lines') + (n > 100 ? ' (max 100)' : '') : '';
   $('#bkPts').textContent = n && pt ? n + ' × ' + pt + ' = ' + Math.round(n * pt * 100) / 100 + ' pts' : (n ? 'This activity has no points set.' : '');
 }
