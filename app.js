@@ -938,7 +938,7 @@ function switchTab(name) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (name === 'records') { loadRecords(); loadTeam(); }
   if (name === 'map') mapTabOpen();
-  if (name === 'stock') loadStock();
+  if (name === 'stock') { loadStock(); loadStockReq(); }
   if (name === 'points') { bkBtn(); loadPoints(); }
   if (name === 'tasks') loadTasks();
   if (name === 'users') { loadUsers(); renderCatSummary(); loadTemplate(); loadCols(); loadArch(); api('getEditRules', S.token).then(r => { S.gRules = r; paintRules(); }).catch(() => {}); }
@@ -2842,6 +2842,70 @@ $('#gbDims').addEventListener('click', e => {
   S.gb = S.gb.includes(k) ? S.gb.filter(x => x !== k) : S.gb.concat(k); gbPut(); gbRender();
 });
 $('#gbReset').onclick = () => { S.gb = ['branch', 'user', 'type']; gbPut(); gbRender(); };
+/* ---- Stock requests (supervisor asks, admin answers; the stock itself is never changed) ---- */
+S.sr = { items: [], all: [], branches: [], requests: [], draft: [], sel: {}, openItems: false };
+async function loadStockReq() {
+  const card = $('#srCard'); if (!S.user || !['Admin', 'Supervisor'].includes(S.user.role)) { show(card, false); return; }
+  try { const r = await api('getStockReq', S.token); Object.assign(S.sr, { items: r.items || [], all: r.all || [], branches: r.branches || [], requests: r.requests || [] }); show(card, true); srPaint(); } catch (e) { show(card, false); }
+}
+const srIsAdmin = () => S.user && S.user.role === 'Admin';
+const srStat = x => x.status === 'Received' ? '<span class="rv-badge" style="background:#d7f5e0;color:#157a3a">Received</span>' : '<span class="rv-badge" style="background:#fff4d6;color:#b45309">Requested</span>';
+function srPaint() {
+  const R = S.sr, adm = srIsAdmin();
+  show($('#srNewBtn'), !adm); show($('#srAdminBox'), adm); show($('#srCopyBar'), adm && R.requests.length > 0);
+  if (adm) $('#srItemsChips').innerHTML = R.all.length ? R.all.map(n => '<button type="button" class="chip' + (R.items.includes(n) ? ' active' : '') + '" data-n="' + esc(n) + '">' + esc(n) + '</button>').join('') : '<span class="small text-muted">Add stock items first (Stock settings).</span>';
+  $('#srForm').innerHTML = R.draft.length || R.formOpen ? srFormHtml() : ''; show($('#srForm'), !!(R.draft.length || R.formOpen));
+  $('#srList').innerHTML = R.requests.length ? R.requests.map(x => '<div class="sr-r" data-id="' + esc(x.id) + '" style="border:1px solid var(--line,#0002);border-radius:12px;padding:10px;margin-bottom:8px">' +
+    '<div class="d-flex justify-content-between align-items-start gap-2"><div>' + (adm ? '<input type="checkbox" class="sr-pick me-2"' + (R.sel[x.id] ? ' checked' : '') + '>' : '') + '<b>' + esc(x.id) + '</b> · ' + esc(x.branch) + ' · ' + esc(x.by) + '<div class="small text-muted">' + esc(x.date) + ' ' + esc(x.time) + '</div></div>' + srStat(x) + '</div>' +
+    '<div class="mt-1">' + x.items.map(i => '<div class="d-flex justify-content-between"><span>' + esc(i[0]) + '</span><b>' + esc(i[1]) + '</b></div>').join('') + '</div>' +
+    (x.note ? '<div class="small text-muted mt-1">📝 ' + esc(x.note) + '</div>' : '') +
+    (x.reply ? '<div class="small mt-1" style="background:var(--bg);border-radius:8px;padding:6px 8px">↩ <b>' + esc(x.repliedBy || 'Admin') + ':</b> ' + esc(x.reply) + '</div>' : '') +
+    (adm ? '<div class="d-flex gap-2 mt-2 flex-wrap">' + (x.status === 'Received' ? '' : '<button type="button" class="btn btn-sm btn-success sr-recv"><i class="bi bi-check2-circle me-1"></i>Received</button>') + '<button type="button" class="btn btn-soft btn-sm sr-rep"><i class="bi bi-chat-left-text me-1"></i>Reply</button></div><div class="sr-repbox hidden mt-2"><div class="d-flex gap-2"><input class="form-control form-control-sm" maxlength="300" placeholder="Reply to the group…"><button type="button" class="btn btn-primary btn-sm sr-send">Send</button></div></div>' : '') + '</div>').join('') : '<div class="small text-muted">No requests yet.</div>';
+}
+function srFormHtml() {
+  const R = S.sr, avail = R.items;
+  if (!avail.length) return '<div class="small text-muted">The admin has not chosen which items can be requested yet.</div>';
+  return '<div class="fw-bold mb-2">New stock request' + (R.branches.length ? ' · ' + esc(R.branches[0]) : '') + '</div>' +
+    R.draft.map((d, i) => '<div class="d-flex align-items-center gap-2 mb-2" data-i="' + i + '"><select class="form-select form-select-sm sr-it">' + avail.map(n => '<option' + (n === d.name ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select><input class="form-control form-control-sm sr-q" type="number" inputmode="numeric" min="1" max="99999" style="max-width:90px" value="' + (d.qty || '') + '" placeholder="Qty"><button type="button" class="btn btn-sm btn-outline-danger border-0 sr-x" aria-label="Remove">✕</button></div>').join('') +
+    '<button type="button" class="chip mb-2" id="srAdd">+ Add item</button><input class="form-control form-control-sm mb-2" id="srNote" maxlength="200" placeholder="Note (optional)" value="' + esc(R.note || '') + '"><div class="d-flex gap-2"><button type="button" class="btn btn-primary btn-sm" id="srSend">Send request</button><button type="button" class="btn btn-soft btn-sm" id="srCancel">Cancel</button></div>';
+}
+$('#srNewBtn').addEventListener('click', () => { const R = S.sr; R.formOpen = true; R.draft = [{ name: R.items[0] || '', qty: '' }]; R.note = ''; srPaint(); });
+$('#srCard').addEventListener('click', async e => {
+  const R = S.sr, t = e.target;
+  if (t.closest('#srItemsChips .chip')) { const n = t.closest('.chip').dataset.n; R.items = R.items.includes(n) ? R.items.filter(x => x !== n) : R.items.concat(n); srPaint(); return; }
+  if (t.closest('#srItemsSave')) { const b = $('#srItemsSave'); busy(b, true, 'Saving…'); try { R.items = await api('saveStockReqItems', S.token, R.items); toast('Requestable items saved.', 'success'); srPaint(); } catch (er) { toast(er.message || 'Could not save.', 'danger'); } busy(b, false); return; }
+  if (t.closest('#srAdd')) { R.note = $('#srNote').value; R.draft.push({ name: R.items.find(n => !R.draft.some(d => d.name === n)) || R.items[0], qty: '' }); srPaint(); return; }
+  if (t.closest('.sr-x')) { R.note = $('#srNote').value; R.draft.splice(+t.closest('[data-i]').dataset.i, 1); if (!R.draft.length) R.formOpen = false; srPaint(); return; }
+  if (t.closest('#srCancel')) { R.draft = []; R.formOpen = false; srPaint(); return; }
+  if (t.closest('#srSend')) {
+    const b = $('#srSend'), items = R.draft.map(d => ({ name: d.name, qty: Math.floor(+d.qty) })).filter(d => d.name && d.qty >= 1);
+    if (!items.length) { toast('Add at least one item with a quantity.', 'warning'); return; }
+    busy(b, true, 'Sending…');
+    try { const r = await api('submitStockReq', S.token, { branch: R.branches[0] || '', items, note: $('#srNote').value }); R.draft = []; R.formOpen = false; toast('Request ' + r.id + ' sent' + (r.tg ? ' to the group.' : '.'), 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not send.', 'danger'); busy(b, false); }
+    return;
+  }
+  const row = t.closest('.sr-r'); if (!row) return; const id = row.dataset.id;
+  if (t.closest('.sr-rep')) { $('.sr-repbox', row).classList.toggle('hidden'); return; }
+  if (t.closest('.sr-send')) { const b = t.closest('.sr-send'), v = $('.sr-repbox input', row).value.trim(); if (!v) return; busy(b, true, '…'); try { await api('replyStockReq', S.token, id, v); toast('Reply sent.', 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not send.', 'danger'); busy(b, false); } return; }
+  if (t.closest('.sr-recv')) { const b = t.closest('.sr-recv'); busy(b, true, '…'); try { await api('receiveStockReq', S.token, id); toast(id + ' marked Received.', 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not save.', 'danger'); busy(b, false); } return; }
+});
+$('#srCard').addEventListener('input', e => {
+  const R = S.sr, t = e.target, i = t.closest('[data-i]');
+  if (t.classList.contains('sr-q') && i) R.draft[+i.dataset.i].qty = t.value;
+  else if (t.id === 'srNote') R.note = t.value;
+});
+$('#srCard').addEventListener('change', e => {
+  const R = S.sr, t = e.target, i = t.closest('[data-i]');
+  if (t.classList.contains('sr-it') && i) R.draft[+i.dataset.i].name = t.value;
+  else if (t.classList.contains('sr-pick')) R.sel[t.closest('.sr-r').dataset.id] = t.checked;
+});
+$('#srSelOpen').addEventListener('click', () => { S.sr.requests.forEach(x => { S.sr.sel[x.id] = x.status !== 'Received'; }); srPaint(); });
+$('#srCopy').addEventListener('click', async () => {
+  const R = S.sr, ids = R.requests.filter(x => R.sel[x.id]);
+  if (!ids.length) { toast('Tick the requests to copy first.', 'warning'); return; }
+  const lines = ['Branch Code\tItems description\tQTY']; ids.slice().reverse().forEach(x => x.items.forEach(i => lines.push(x.branch + '\t' + i[0] + '\t' + i[1])));
+  toast((await copyText(lines.join('\n'))) ? 'Copied ' + (lines.length - 1) + ' row(s). Paste into Excel.' : 'Could not copy.', 'success');
+});
 /* ---- Branch locations (admin) + road distance report ---- */
 async function loadBranchLocs() {
   const card = $('#brCard'); show(card, !!(S.user && S.user.role === 'Admin')); if (!S.user || S.user.role !== 'Admin') return;
