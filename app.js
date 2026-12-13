@@ -51,7 +51,7 @@ function retNorm(r) {      // Returned items: { on, items: [{ n, s: linked to St
 const ptSchedClean = (l, rev) => { const seen = {}, n = v => { v = Math.round(+v * 100) / 100; return v > 0 ? Math.min(10000, v) : 0; }; return (Array.isArray(l) ? l : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '').slice(0, 10)) && !seen[String(x.d).slice(0, 10)] && (seen[String(x.d).slice(0, 10)] = 1)).slice(0, 12).map(x => { const o = { d: String(x.d).slice(0, 10), pt: n(x.pt), ptFail: n(x.ptFail) }; if (rev) o.ptOther = n(x.ptOther); return o; }).sort((p, q) => p.d < q.d ? -1 : 1); };
 const ptOn = (a, k, d) => { d = d || ymd(new Date()); let best = null; ((a && a.ptSched) || []).forEach(x => { if (x.d <= d && (!best || x.d > best.d)) best = x; }); return best ? (+best[k] || 0) : (a && +a[k]) || 0; };
 function normAct(cat, a) {
-  const o = { n: a.n }; { const ps = ptSchedClean(a.ptSched, !!a.review); if (ps.length) o.ptSched = ps; } if (a.dist && a.dist.on === true) o.dist = { on: true, steps: (Array.isArray(a.dist.steps) ? a.dist.steps : []).slice(0, 6).map(x => ({ km: Math.round(+x.km * 10) / 10 || 0, pt: Math.round(+x.pt * 100) / 100 || 0 })) }; { const g = String(a.grp || '').replace(/[|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if (g) o.grp = g; } if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } { const gn = retNorm(a.giv); if (gn) o.giv = gn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.review && a.ptOther > 0) o.ptOther = +a.ptOther; if (!a.review && Array.isArray(a.bonus)) { const bn = a.bonus.filter(b => b && b.t && b.a && +b.pt > 0).slice(0, 5).map(b => b.free ? { t: b.t, a: String(b.a).slice(0, 80), pt: +b.pt, free: true } : { t: b.t, a: b.a, pt: +b.pt }); if (bn.length) o.bonus = bn; } if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
+  const o = { n: a.n }; { const ps = ptSchedClean(a.ptSched, !!a.review); if (ps.length) o.ptSched = ps; } if (a.dist && a.dist.on === true) o.dist = { on: true, steps: (Array.isArray(a.dist.steps) ? a.dist.steps : []).slice(0, 6).map(x => ({ km: Math.round(+x.km * 10) / 10 || 0, pt: Math.round(+x.pt * 100) / 100 || 0 })) }; { const g = String(a.grp || '').replace(/[|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if (g) o.grp = g; } if (a.inst) o.inst = true; if (a.pdf || a.zip) o.pdf = true; if (a.autoStock) o.autoStock = true; if (a.review) o.review = true; if (a.tkChk === true) o.tkChk = true; if (a.vt && a.vt.on === true) { o.vt = { on: true, o: vtClean(a.vt.o) }; const vn = String(a.vt.name || '').replace(/[:|\n{}<>]/g, ' ').trim().slice(0, 30); if (vn) o.vt.name = vn; }; { const rn = retNorm(a.ret); if (rn) o.ret = rn; } if (a.pt > 0) o.pt = +a.pt; if (a.ptFail > 0) o.ptFail = +a.ptFail; if (a.review && a.ptOther > 0) o.ptOther = +a.ptOther; if (!a.review && Array.isArray(a.bonus)) { const bn = a.bonus.filter(b => b && b.t && b.a && +b.pt > 0).slice(0, 5).map(b => b.free ? { t: b.t, a: String(b.a).slice(0, 80), pt: +b.pt, free: true } : { t: b.t, a: b.a, pt: +b.pt }); if (bn.length) o.bonus = bn; } if (a.tgChat) o.tgChat = String(a.tgChat); if (a.tgTopic) o.tgTopic = String(a.tgTopic); if (a.res && a.res.on === true) o.res = { on: true, r: (Array.isArray(a.res.r) ? a.res.r : []).map(x => String(x).trim()).filter(Boolean), o: a.res.o !== false, ph: a.res.ph === true, b: a.res.b && typeof a.res.b === 'object' ? a.res.b : {} }; if (Array.isArray(a.lk)) o.lk = a.lk.filter((k, i, x) => (k === 'merchant' || k === 'mid') && x.indexOf(k) === i); if (a.qrchk === true || a.qrchk === false) o.qrchk = a.qrchk; if (a.stock && (a.stock.mode === 'out' || a.stock.mode === 'return' || a.stock.mode === 'both')) o.stock = { mode: a.stock.mode, kind: a.stock.kind === 'serial' || a.stock.kind === 'qty' ? a.stock.kind : '', items: a.stock.items || [] }; if (a.pq === 'high' || a.pq === 'max') o.pq = a.pq; if (a.code) o.code = String(a.code).toUpperCase(); if (a.tg) o.tg = a.tg;
   { const sl = Array.isArray(a.subs) ? a.subs.map(String) : (a.sub ? [String(a.sub)] : []), su = sl.filter((x, i) => sl.indexOf(x) === i); if (su.length && !(su.length === 1 && su[0] === '')) o.subs = su; }      // sub categories it appears under ('' = also stand-alone)
   if (+a.minPh > 0) o.minPh = Math.min(MAX_PHOTOS, Math.floor(+a.minPh));
   if (a.bulk === true) o.bulk = true;      // bulk KPI log: not on the New tab, logged from the Points tab
@@ -72,18 +72,13 @@ function midLenMsg(d, v) {
 }
 /** The boxes staff cannot type (scan only). Default: Merchant name and MID. An explicit list (even an empty one) is the admin's choice. */
 const lkOf = d => Array.isArray(d && d.lk) ? d.lk.filter(k => k === 'merchant' || k === 'mid') : ['merchant', 'mid'];
-/** POS and SB: the TID is the last 8 digits of the MID (kept while staff do not type their own TID). */
-function autoTid(el) {
-  if (!midPrefix(curType)) return;
-  const t = $('.f-tid', el), m = $('.f-mid', el).value.replace(/\D/g, '');
-  if (!t || (t.value && t.dataset.auto !== '1') || m.length < 8) return;
-  t.value = m.slice(-8); t.dataset.auto = '1';
-}
+/** The TID is read from the KHQR (EMVCo tag 62 > 07, Terminal label) or typed. It is no longer worked out from the MID. */
+function autoTid(el) {}
 function midPrefix(type) { const t = typeDef(type), k = String((t && t.code) || type || '').toUpperCase(), n = String(type || '').toUpperCase(); return k === 'POS' || n === 'POS' ? '2' : (k === 'SB' || n === 'SB' ? '6' : ''); }
 function refreshMidLabel(inp, type) { const w = inp.closest('[data-fk="mid"]'), t = w && $('.mid-t', w); if (t) t.textContent = midLabelFor(type, inp.value); }
-document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.f-tid')) delete e.target.dataset.auto; if (e.target.matches && e.target.matches('.f-mid')) { refreshMidLabel(e.target, curType); const c = S.cards.find(x => x.el.contains(e.target)); if (c) autoTid(c.el); } else if (e.target.id === 'eMid') refreshMidLabel(e.target, window._eType); });
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.f-tid')) { delete e.target.dataset.auto; delete e.target.dataset.qr; } if (e.target.matches && e.target.matches('.f-mid')) { refreshMidLabel(e.target, curType); const c = S.cards.find(x => x.el.contains(e.target)); if (c) autoTid(c.el); } else if (e.target.id === 'eMid') refreshMidLabel(e.target, window._eType); });
 /** Every toggle starts at No (off): used for a new merchant card and whenever the activity changes. */
-function resetToggles(el) { $$('.yn-row input', el).forEach(i => { delete i.dataset.manual; if (i.checked) { i.checked = false; syncYn(i); } }); }
+function resetToggles(el) { $$('.yn-row input', el).forEach(i => { delete i.dataset.manual; delete i.dataset.auto; i.disabled = false; if (i.checked) { i.checked = false; syncYn(i); } }); $$('.yn-row.yn-lock', el).forEach(r => r.classList.remove('yn-lock')); }
 function syncYn(inp) { const row = inp.closest('.yn-row'); if (!row) return; row.classList.toggle('on', inp.checked); const t = $('.yn-t', row); if (t) t.textContent = inp.checked ? 'Yes' : 'No'; }
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('.yn-row input')) { syncYn(e.target); if (e.isTrusted) e.target.dataset.manual = '1'; } });
 /** SIM: when the MID / TID is filled, Stock is asked whether a terminal with that TID has a SIM; found = SIM turns to Yes, not found = it stays as it is (No). A choice made by hand is never changed. */
@@ -99,7 +94,7 @@ async function resvCheck(card) {
     const r = await simMemo[tid]; if (!(r.items || []).length) delete simMemo[tid];
     if (ti.value.trim().toUpperCase() !== tid) return;
     const list = r.items || [];
-    if (JSON.stringify(list) !== JSON.stringify(card.resv || [])) { card.resv = list; card.resvOff = (card.resvOff || []).filter(n => list.includes(n)); paintResv(card, d); }
+    if (JSON.stringify(list) !== JSON.stringify(card.resv || [])) { card.resv = list; card.resvOff = []; paintResv(card, d); lockYn(card); }
   } catch (x) {}
 }
 const resvOnOf = card => (card.resv || []).filter(n => !(card.resvOff || []).includes(n));
@@ -107,8 +102,8 @@ function paintResv(card, d) {
   let w = $('.resv-wrap', card.el), sw = $('.stock-wrap', card.el);
   if (!w) { w = document.createElement('div'); w.className = 'resv-wrap mb-3 hidden'; sw.after(w); }
   w.style.order = sw.style.order || '';
-  const list = card.resv || []; show(w, list.length > 0);
-  w.innerHTML = list.length ? '<label class="form-label"><i class="bi bi-link-45deg me-1"></i>Reserved in Stock for this TID</label>' + list.map(n => { const on = !(card.resvOff || []).includes(n); return '<div class="acc-row" data-n="' + esc(n) + '"><span class="acc-n">' + esc(n) + '</span><div class="form-check form-switch m-0 d-flex align-items-center gap-2"><input class="form-check-input resv-sw" type="checkbox" role="switch" aria-label="' + esc(n) + '"' + (on ? ' checked' : '') + '><span class="small fw-semibold resv-t">' + (on ? 'Taken from stock' : 'Record only') + '</span></div></div>'; }).join('') + '<div class="small text-muted mt-1">Matched by TID. Switch off to record it only, without touching the stock.</div>' : '';
+  const list = (card.resv || []).filter(n => !isYnItem(n)); show(w, list.length > 0);
+  w.innerHTML = list.length ? '<label class="form-label"><i class="bi bi-link-45deg me-1"></i>Reserved in Stock for this TID</label>' + list.map(n => { const on = true; return '<div class="acc-row" data-n="' + esc(n) + '"><span class="acc-n">' + esc(n) + '</span><div class="form-check form-switch m-0 d-flex align-items-center gap-2"><input class="form-check-input resv-sw" type="checkbox" role="switch" aria-label="' + esc(n) + '" checked disabled><span class="small fw-semibold resv-t"><i class="bi bi-lock-fill me-1"></i>Taken from stock</span></div></div>'; }).join('') + '<div class="small text-muted mt-1">Matched by TID, so it is taken from stock automatically.</div>' : '';
   if (d && d.stock) renderStockBox(card, d);      // the list of items used no longer repeats these items
 }
 document.addEventListener('change', e => {
@@ -117,17 +112,26 @@ document.addEventListener('change', e => {
   const n = row.dataset.n; card.resvOff = (card.resvOff || []).filter(x => x !== n); if (!e.target.checked) card.resvOff.push(n);
   $('.resv-t', row).textContent = e.target.checked ? 'Taken from stock' : 'Record only';
 });
-/** SIM / POS Standee follow Stock: reserved for the TID on the form (typed or read from the KHQR) turns the toggle to Yes by itself. */
+/** SIM / POS Standee follow Stock: reserved for the TID on the form (typed or read from the KHQR) = ON and locked (taken from stock). Not reserved = free: ON means recorded only, the stock is left alone. */
+function lockYn(card) {
+  ['sim', 'standee'].forEach(k => {
+    const sw = $('.f-' + k, card.el), row = $('.yn-row[data-fk="' + k + '"]', card.el); if (!sw || !row) return;
+    const res = !!(card.ynRes && card.ynRes[k]);
+    if (res) { sw.checked = true; sw.dataset.auto = '1'; sw.disabled = true; }
+    else { if (sw.disabled && sw.dataset.auto === '1' && sw.dataset.manual !== '1') sw.checked = false; sw.disabled = false; delete sw.dataset.auto; }
+    syncYn(sw); row.classList.toggle('yn-lock', res); row.title = res ? 'Reserved in Stock for this TID: taken from stock automatically' : '';
+  });
+}
 async function simCheck(card) {
   if (!card || !card.el.isConnected) return;
   const ti = $('.f-tid', card.el); if (!ti) return;
-  const tg = ['sim', 'standee'].map(k => ({ k, row: $('.yn-row[data-fk="' + k + '"]', card.el), sw: $('.f-' + k, card.el) })).filter(x => x.row && x.sw && !x.row.classList.contains('hidden') && x.sw.dataset.manual !== '1' && !x.sw.checked);
-  const tid = ti.value.trim().toUpperCase(); if (!tg.length || tid.length < 4) return;
+  const tid = ti.value.trim().toUpperCase();
+  if (tid.length < 4) { if (card.ynRes) { card.ynRes = {}; lockYn(card); } return; }
   try {
     if (!(tid in simMemo)) simMemo[tid] = api('reservedByTid', S.token, tid).then(r => r || {}, () => ({}));
     const r = await simMemo[tid]; if (!r.sim || !r.standee) delete simMemo[tid];      // not found: asked again next time (stock may change)
     if (ti.value.trim().toUpperCase() !== tid) return;
-    tg.forEach(x => { if (r[x.k] && x.sw.dataset.manual !== '1') { x.sw.checked = true; syncYn(x.sw); } });
+    card.ynRes = { sim: !!r.sim, standee: !!r.standee }; lockYn(card);
   } catch (x) {}
 }
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.f-mid, .f-tid')) { const c = S.cards.find(x => x.el.contains(e.target)); if (c) simCheckSoon(c); } });
@@ -510,7 +514,8 @@ const stkKind = n => (S.stockItems.find(x => x.name === n) || {}).kind;
 const stkIt = n => S.stockItems.find(x => x.name === n) || {};
 const stkStep = n => Math.max(1, +stkIt(n).step || 1), stkMax = n => Math.min(9999, +stkIt(n).max || 9999), stkOne = n => stkIt(n).one === true, stkStart = n => stkOne(n) ? 1 : stkStep(n);      // a spin number starts at its step
 /* Serial numbers need no stock box: the S/N is scanned or typed in its box and the system finds it in stock. The box is only for quantity items and for things taken back. */
-const stkQtyItems = d => stkAllowed(d).filter(it => it.kind === 'qty');
+const isYnItem = n => /sim|standee/i.test(n || '');      // SIM and POS Standee are the Yes/No toggles on the form (locked ON when reserved for the TID, otherwise record only)
+const stkQtyItems = d => stkAllowed(d).filter(it => it.kind === 'qty' && !isYnItem(it.name));
 const stkNeedsBox = d => !!(d && d.stock && (d.stock.free || (d.stock.mode !== 'return' && lvl(d, 'items') > 0 && d.stock.items.length && stkQtyItems(d).length)));      // Items used: a normal box (Off / Optional / Must) listing the items the admin chose; an empty list shows nothing
 const stkTaken = (card, skip) => (card.stock || []).filter((l, j) => j !== skip && stkKind(l.item) === 'qty').map(l => l.item);      // a quantity item is listed once: its quantity is changed in its own line
 function stkNewLine(rule, items, mode, taken) {
@@ -655,8 +660,7 @@ function devWire(card) {
   w.addEventListener('change', e => { if (e.target.classList.contains('dv-yn')) syncYn(e.target); });
   w.addEventListener('input', e => {
     const t = e.target;
-    if (t.classList.contains('dv-mid') && midPrefix(curType)) { const r = t.closest('.dev-row'), tid = $('.dv-tid', r), m = t.value.replace(/\D/g, ''); if (tid && (!tid.value || tid.dataset.auto === '1') && m.length >= 8) { tid.value = m.slice(-8); tid.dataset.auto = '1'; } }
-    else if (t.classList.contains('dv-tid')) t.dataset.auto = '';
+    if (t.classList.contains('dv-tid')) t.dataset.auto = '';
 
   });
 }
@@ -749,7 +753,7 @@ function setAct(card, a) {
   renderRet(card, d);
   applyOrder(card.el, d);
   card._rf = undefined; if (card.res === 'fail') resApply(card);
-  if (changed) resetToggles(card.el);      // every toggle starts at No
+  if (changed) { resetToggles(card.el); card.ynRes = {}; simCheckSoon(card); }      // every toggle starts at No
   updateDateLabel(card); updateLocCard(); fillCommuneAll(); qcSync(card);
 }
 /** The location card is shown while some merchant card still needs a location (admin: Location box = optional or must). */
@@ -849,6 +853,8 @@ if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change'
 /* ============================ Auth ============================ */
 function showLogin() { show($('#appView'), false); show($('#loginView'), true); $('#loginUser').focus(); }
 
+/** The role as people see it: the stored value "Supervisor" is shown as "Admin Lite". */
+const roleName = r => r === 'Supervisor' ? 'Admin Lite' : r;
 /** Admin or Supervisor: may look at other people's records (a supervisor: the staff of their branch, read-only). */
 const isWide = () => !!(S.user && (S.user.role === 'Admin' || S.user.role === 'Supervisor'));
 /** Chart.js, Leaflet and ZXing are not needed for the first screen: they load after the app is up, or the first time they are used. */
@@ -873,7 +879,7 @@ async function showApp() {
   libsIdle();
   const admin = S.user.role === 'Admin';
   $('#whoName').textContent = S.user.username;
-  $('#whoRole').textContent = ' · ' + S.user.role;
+  $('#whoRole').textContent = ' · ' + roleName(S.user.role);
   show($('#navUsers'), admin); paintTabs();
   paintStaffVis(); show($('#branchWrap'), admin); setTimeout(tkBadge, 4000); show($('#reviewBtn'), admin);
   deskSync();
@@ -1017,7 +1023,7 @@ function parseKHQR(text) {
 const NOQR = 'No QR found';
 function setQRFields(card, name, mid, tid) {
   const n = $('.f-name', card.el), m = $('.f-mid', card.el);
-  if (tid) { const ti = $('.f-tid', card.el); ti.value = tid.toUpperCase(); delete ti.dataset.auto; }      // a TID read from the QR wins
+  { const ti = $('.f-tid', card.el); if (tid) { ti.value = tid.toUpperCase(); delete ti.dataset.auto; ti.dataset.qr = '1'; } else if (ti.dataset.qr === '1') { ti.value = ''; delete ti.dataset.qr; } }      // the TID comes from the QR tag; an old one read from an earlier QR is cleared
   simCheckSoon(card);
   // Overwrite with new values; clear an old "No QR found" marker; leave manual text alone otherwise.
   if (name) n.value = name; else if (n.value === NOQR) n.value = '';
@@ -1753,7 +1759,21 @@ function readVideo(f) {
     r.onerror = () => rej(new Error('Unreadable video')); r.readAsDataURL(f);
   });
 }
+/** A 64-bit difference hash of a photo (16 hex): a resized or re-sent copy of the same picture gets (almost) the same fingerprint. '' when it cannot be read. */
+async function photoFp(f) {
+  try {
+    const bmp = await createImageBitmap(f), c1 = document.createElement('canvas'); c1.width = c1.height = 64;
+    const x1 = c1.getContext('2d'); x1.imageSmoothingQuality = 'high'; x1.drawImage(bmp, 0, 0, 64, 64); if (bmp.close) bmp.close();
+    const c2 = document.createElement('canvas'); c2.width = 9; c2.height = 8; const x2 = c2.getContext('2d'); x2.imageSmoothingQuality = 'high'; x2.drawImage(c1, 0, 0, 9, 8);
+    const d = x2.getImageData(0, 0, 9, 8).data, g = (x, y) => { const i = (y * 9 + x) * 4; return d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114; };
+    let bits = '';
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += g(x, y) > g(x + 1, y) ? '1' : '0';
+    let h = ''; for (let i = 0; i < 64; i += 4) h += parseInt(bits.substr(i, 4), 2).toString(16);
+    return h;
+  } catch (e) { return ''; }
+}
 async function addPhotos(card, files, fromCamera) {
+  if (!card.fps) card.fps = [];
   const room = MAX_PHOTOS - card.photos.length;
   if (room <= 0) { toast('Photo limit reached (' + MAX_PHOTOS + ').', 'warning'); return; }
   if (files.length > room) toast('Only ' + room + ' more photo(s) allowed.', 'warning');
@@ -1770,8 +1790,8 @@ async function addPhotos(card, files, fromCamera) {
       if (isVideoFile(f)) {
         if (card.photos.filter(isVideoSrc).length >= MAX_VIDEOS) { toast('At most ' + MAX_VIDEOS + ' videos per merchant.', 'warning'); continue; }
         if (f.size > MAX_VIDEO_MB * 1048576) { toast('Video is ' + Math.round(f.size / 1048576) + ' MB; the limit is ' + MAX_VIDEO_MB + ' MB. Record a shorter clip or lower the video quality.', 'warning'); continue; }
-        card.photos.push(await readVideo(f));
-      } else card.photos.push(await compress(f, Object.assign({ stamp: doStamp, data: sd }, pq)));   // each photo keeps its own time
+        card.photos.push(await readVideo(f)); card.fps[card.photos.length - 1] = '';
+      } else { const fp = fromCamera ? '' : await photoFp(f); card.photos.push(await compress(f, Object.assign({ stamp: doStamp, data: sd }, pq))); card.fps[card.photos.length - 1] = fp; }      // each photo keeps its own time; a fresh camera shot cannot be a reused picture
     } catch (e) { toast('Skipped an unreadable file.', 'warning'); }
     bar.style.width = Math.round(((i + 1) / files.length) * 100) + '%';
   }
@@ -1784,7 +1804,7 @@ function renderPhotos(card) {
   card.photos.forEach((src, i) => {
     const d = document.createElement('div'); d.className = 'ph';
     d.innerHTML = (isVideoSrc(src) ? '<video src="' + src + '" muted playsinline preload="metadata"></video><span class="vbadge"><i class="bi bi-play-fill"></i></span>' : '<img src="' + src + '" alt="">') + '<button type="button" aria-label="Remove">✕</button>';
-    $('button', d).onclick = () => { card.photos.splice(i, 1); renderPhotos(card); };
+    $('button', d).onclick = () => { card.photos.splice(i, 1); if (card.fps) card.fps.splice(i, 1); renderPhotos(card); };
     grid.appendChild(d);
   });
 }
@@ -1858,7 +1878,7 @@ $('#submitBtn').addEventListener('click', async () => {
       merchant: v('merchant', '.f-name'), mid: v('mid', '.f-mid'), tid: v('tid', '.f-tid'), sim: L('sim') ? $('.f-sim', c.el).checked : false, standee: L('standee') ? $('.f-standee', c.el).checked : false, business: v('business', '.f-biz'), remarks: v('remarks', '.f-rem'),
       serial: v('serial', '.f-serial'), oldSn: v('oldSn', '.f-old'), newSn: v('newSn', '.f-new'), phone: v('phone', '.f-phone'), tag: v('tag', '.f-tag'),
       stockSkip: (c.resvOff || []).length ? c.resvOff.slice() : undefined,
-      btype: v('btype', '.f-btype'), ptype: v('ptype', '.f-ptype'), commune: L('commune') ? $('#fDistrict').value.trim() : '', zone: v('zone', '.f-zone'), province: L('province') ? $('#fProvince').value.trim() : '', sub: S.sub || '', group: v('group', '.f-group'), hours: L('hours') && g('.f-open') ? g('.f-open') + ' - ' + g('.f-close') : '', photos: L('photo') ? c.photos : [], stock: stockLines ? stockLines.map(l => ({ item: l.item, dir: stkDirOf(ad.stock, l), sn: l.sn, qty: l.qty, cond: l.cond, reason: l.reason })) : stockLines });
+      btype: v('btype', '.f-btype'), ptype: v('ptype', '.f-ptype'), commune: L('commune') ? $('#fDistrict').value.trim() : '', zone: v('zone', '.f-zone'), province: L('province') ? $('#fProvince').value.trim() : '', sub: S.sub || '', group: v('group', '.f-group'), hours: L('hours') && g('.f-open') ? g('.f-open') + ' - ' + g('.f-close') : '', photos: L('photo') ? c.photos : [], fps: L('photo') ? (c.fps || []).slice() : [], stock: stockLines ? stockLines.map(l => ({ item: l.item, dir: stkDirOf(ad.stock, l), sn: l.sn, qty: l.qty, cond: l.cond, reason: l.reason })) : stockLines });
     if (ad0 && ad0.vt && ad0.vt.on && ad0.vt.o.length && !c.vt) { bad('choose the ' + vtName(ad0).toLowerCase() + '.'); $('.vt-wrap', c.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (ad0 && ad0.vt && ad0.vt.on && c.vt) items[items.length - 1].vt = c.vt;
     if (ad0 && ad0.ret && ad0.ret.on && !fail && c.ret) items[items.length - 1].ret = ad0.ret.items.map(x => ({ n: x.n, s: c.ret[x.n] || '1' }));
@@ -1894,6 +1914,7 @@ $('#submitBtn').addEventListener('click', async () => {
     }
   }
   if (S.taskLink && items[0] && items[0].type === S.taskLink.type && items[0].activity === S.taskLink.activity) items[0].taskId = S.taskLink.id;      // started from a task: saving the record completes it
+  const fpSets = items.map(it => (it.fps || []).filter(Boolean)); items.forEach(it => { delete it.fps; });      // the photo fingerprints go to the server only after the record is saved (photoAfter)
   const photoSets = items.map(it => it.photos);      // the photos wait on the phone: the record is saved first, the photos are sent to Telegram afterwards
   const bytes = Math.max(0, ...photoSets.map(ps => ps.reduce((u, p) => u + p.length, 0)));
   if (bytes > 32e6) { toast('Photos and videos of one merchant are too big to send together (' + Math.round(bytes / 1e6) + ' MB). Submit fewer merchants at once or remove a video.', 'danger'); return; }
@@ -1936,7 +1957,7 @@ $('#submitBtn').addEventListener('click', async () => {
     if (!loc && needLoc) toast('Location was not available, so it was not added to Telegram.', 'warning');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     doneSheet(r, items); sbPaint();
-    distAfter(r.stamps, items);
+    distAfter(r.stamps, items); photoAfter(r.stamps, fpSets);
     loadSummary(); loadLast();
   } catch (e) { pgEnd('Not saved', 'bad', 2500); if (!e.net) S.batchId = null; toast(e.message + (e.net ? ' If you retry, nothing is saved twice.' : ''), 'danger'); }
   S.submitting = false; busy(btn, false);
@@ -1951,6 +1972,15 @@ function sbPaint() {
 }
 $('#pane-new').addEventListener('change', sbPaint);
 /** After a submit: when an activity has distance points, measure the road distance in the background (the submit never waits for it). */
+/** Background, after the save: the server compares the photo fingerprints with the earlier ones and tells the admin about a reused photo. The staff see nothing and nothing is blocked. */
+function photoAfter(stamps, fpSets) {
+  try {
+    const list = (stamps || []).map((st, i) => ({ stamp: st, fps: fpSets[i] || [] })).filter(x => x.fps.length);
+    if (!list.length) return;
+    const run = n => api('photoCheck', S.token, { items: list }).catch(() => { if (n < 2) setTimeout(() => run(n + 1), 10000); });
+    setTimeout(() => run(0), 4000);
+  } catch (e) {}
+}
 function distAfter(stamps, items) {
   try {
     if (!stamps || !stamps.length || !items.some(i => { const d = actDef(i.type, i.activity); return d && d.dist && d.dist.on; })) return;
@@ -2842,7 +2872,7 @@ $('#gbDims').addEventListener('click', e => {
   S.gb = S.gb.includes(k) ? S.gb.filter(x => x !== k) : S.gb.concat(k); gbPut(); gbRender();
 });
 $('#gbReset').onclick = () => { S.gb = ['branch', 'user', 'type']; gbPut(); gbRender(); };
-/* ---- Stock requests (supervisor asks, admin answers; the stock itself is never changed) ---- */
+/* ---- Stock requests (Admin Lite asks, admin answers; the stock itself is never changed) ---- */
 S.sr = { items: [], all: [], branches: [], requests: [], draft: [], sel: {}, openItems: false };
 async function loadStockReq() {
   const card = $('#srCard'); if (!S.user || !['Admin', 'Supervisor'].includes(S.user.role)) { show(card, false); return; }
@@ -2857,24 +2887,25 @@ function srPaint() {
   $('#srForm').innerHTML = R.draft.length || R.formOpen ? srFormHtml() : ''; show($('#srForm'), !!(R.draft.length || R.formOpen));
   $('#srList').innerHTML = R.requests.length ? R.requests.map(x => '<div class="sr-r" data-id="' + esc(x.id) + '" style="border:1px solid var(--line,#0002);border-radius:12px;padding:10px;margin-bottom:8px">' +
     '<div class="d-flex justify-content-between align-items-start gap-2"><div>' + (adm ? '<input type="checkbox" class="sr-pick me-2"' + (R.sel[x.id] ? ' checked' : '') + '>' : '') + '<b>' + esc(x.id) + '</b> · ' + esc(x.branch) + ' · ' + esc(x.by) + '<div class="small text-muted">' + esc(x.date) + ' ' + esc(x.time) + '</div></div>' + srStat(x) + '</div>' +
-    '<div class="mt-1">' + x.items.map(i => '<div class="d-flex justify-content-between"><span>' + esc(i[0]) + '</span><b>' + esc(i[1]) + '</b></div>').join('') + '</div>' +
+    '<div class="mt-1">' + x.items.map((i, k) => { const g = x.actual && x.actual[k] ? x.actual[k][1] : null, d = g === null ? 0 : g - i[1]; return '<div class="d-flex justify-content-between"><span>' + esc(i[0]) + '</span><b>' + esc(i[1]) + (g === null ? '' : ' <span style="color:' + (d === 0 ? '#157a3a' : '#b45309') + '">→ got ' + g + (d ? ' (' + (d > 0 ? '+' : '−') + Math.abs(d) + ')' : ' ✓') + '</span>') + '</b></div>'; }).join('') + '</div>' + (x.actual && x.actual.length ? '<div class="small text-muted">Received quantity by ' + esc(x.actualBy) + ' · ' + esc(x.actualAt) + '</div>' : '') +
     (x.note ? '<div class="small text-muted mt-1">📝 ' + esc(x.note) + '</div>' : '') +
     (x.reply ? '<div class="small mt-1" style="background:var(--bg);border-radius:8px;padding:6px 8px">↩ <b>' + esc(x.repliedBy || 'Admin') + ':</b> ' + esc(x.reply) + '</div>' : '') +
+    '<div class="d-flex gap-2 mt-2 flex-wrap"><button type="button" class="btn btn-' + (x.actual && x.actual.length ? 'soft' : 'primary') + ' btn-sm sr-got"><i class="bi bi-box-arrow-in-down me-1"></i>' + (x.actual && x.actual.length ? 'Edit received qty' : 'Enter received qty') + '</button></div><div class="sr-gotbox hidden mt-2">' + x.items.map((i, k) => '<div class="d-flex align-items-center gap-2 mb-1" data-k="' + k + '"><span class="flex-grow-1">' + esc(i[0]) + ' <span class="small text-muted">(asked ' + esc(i[1]) + ')</span></span><input class="form-control form-control-sm sr-gq" type="number" inputmode="numeric" min="0" max="99999" style="max-width:90px" value="' + (x.actual && x.actual[k] ? x.actual[k][1] : i[1]) + '"></div>').join('') + '<button type="button" class="btn btn-primary btn-sm sr-gsave">Save received</button></div>' +
     (adm ? '<div class="d-flex gap-2 mt-2 flex-wrap">' + (x.status === 'Received' ? '' : '<button type="button" class="btn btn-sm btn-success sr-recv"><i class="bi bi-check2-circle me-1"></i>Received</button>') + '<button type="button" class="btn btn-soft btn-sm sr-rep"><i class="bi bi-chat-left-text me-1"></i>Reply</button></div><div class="sr-repbox hidden mt-2"><div class="d-flex gap-2"><input class="form-control form-control-sm" maxlength="300" placeholder="Reply to the group…"><button type="button" class="btn btn-primary btn-sm sr-send">Send</button></div></div>' : '') + '</div>').join('') : '<div class="small text-muted">No requests yet.</div>';
 }
 function srFormHtml() {
   const R = S.sr, avail = R.items;
   if (!avail.length) return '<div class="small text-muted">The admin has not chosen which items can be requested yet.</div>';
   return '<div class="fw-bold mb-2">New stock request' + (R.branches.length ? ' · ' + esc(R.branches[0]) : '') + '</div>' +
-    R.draft.map((d, i) => '<div class="d-flex align-items-center gap-2 mb-2" data-i="' + i + '"><select class="form-select form-select-sm sr-it">' + avail.map(n => '<option' + (n === d.name ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select><input class="form-control form-control-sm sr-q" type="number" inputmode="numeric" min="1" max="99999" style="max-width:90px" value="' + (d.qty || '') + '" placeholder="Qty"><button type="button" class="btn btn-sm btn-outline-danger border-0 sr-x" aria-label="Remove">✕</button></div>').join('') +
-    '<button type="button" class="chip mb-2" id="srAdd">+ Add item</button><input class="form-control form-control-sm mb-2" id="srNote" maxlength="200" placeholder="Note (optional)" value="' + esc(R.note || '') + '"><div class="d-flex gap-2"><button type="button" class="btn btn-primary btn-sm" id="srSend">Send request</button><button type="button" class="btn btn-soft btn-sm" id="srCancel">Cancel</button></div>';
+    R.draft.map((d, i) => '<div class="d-flex align-items-center gap-2 mb-2" data-i="' + i + '"><select class="form-select form-select-sm sr-it">' + avail.filter(n => n === d.name || !R.draft.some(o => o.name === n)).map(n => '<option' + (n === d.name ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select><input class="form-control form-control-sm sr-q" type="number" inputmode="numeric" min="1" max="99999" style="max-width:90px" value="' + (d.qty || '') + '" placeholder="Qty"><button type="button" class="btn btn-sm btn-outline-danger border-0 sr-x" aria-label="Remove">✕</button></div>').join('') +
+    (R.draft.length < avail.length ? '<button type="button" class="chip mb-2" id="srAdd">+ Add item</button>' : '<div class="small text-muted mb-2">All requestable items are in the list.</div>') + '<input class="form-control form-control-sm mb-2" id="srNote" maxlength="200" placeholder="Note (optional)" value="' + esc(R.note || '') + '"><div class="d-flex gap-2"><button type="button" class="btn btn-primary btn-sm" id="srSend">Send request</button><button type="button" class="btn btn-soft btn-sm" id="srCancel">Cancel</button></div>';
 }
 $('#srNewBtn').addEventListener('click', () => { const R = S.sr; R.formOpen = true; R.draft = [{ name: R.items[0] || '', qty: '' }]; R.note = ''; srPaint(); });
 $('#srCard').addEventListener('click', async e => {
   const R = S.sr, t = e.target;
   if (t.closest('#srItemsChips .chip')) { const n = t.closest('.chip').dataset.n; R.items = R.items.includes(n) ? R.items.filter(x => x !== n) : R.items.concat(n); srPaint(); return; }
   if (t.closest('#srItemsSave')) { const b = $('#srItemsSave'); busy(b, true, 'Saving…'); try { R.items = await api('saveStockReqItems', S.token, R.items); toast('Requestable items saved.', 'success'); srPaint(); } catch (er) { toast(er.message || 'Could not save.', 'danger'); } busy(b, false); return; }
-  if (t.closest('#srAdd')) { R.note = $('#srNote').value; R.draft.push({ name: R.items.find(n => !R.draft.some(d => d.name === n)) || R.items[0], qty: '' }); srPaint(); return; }
+  if (t.closest('#srAdd')) { R.note = $('#srNote').value; const nx = R.items.find(n => !R.draft.some(d => d.name === n)); if (nx) R.draft.push({ name: nx, qty: '' }); srPaint(); return; }
   if (t.closest('.sr-x')) { R.note = $('#srNote').value; R.draft.splice(+t.closest('[data-i]').dataset.i, 1); if (!R.draft.length) R.formOpen = false; srPaint(); return; }
   if (t.closest('#srCancel')) { R.draft = []; R.formOpen = false; srPaint(); return; }
   if (t.closest('#srSend')) {
@@ -2885,6 +2916,12 @@ $('#srCard').addEventListener('click', async e => {
     return;
   }
   const row = t.closest('.sr-r'); if (!row) return; const id = row.dataset.id;
+  if (t.closest('.sr-got')) { $('.sr-gotbox', row).classList.toggle('hidden'); return; }
+  if (t.closest('.sr-gsave')) {
+    const b = t.closest('.sr-gsave'), x = R.requests.find(q => q.id === id), list = $$('.sr-gotbox [data-k]', row).map(r => ({ name: x.items[+r.dataset.k][0], qty: $('.sr-gq', r).value }));
+    if (list.some(l => l.qty === '' || +l.qty < 0)) { toast('Enter the quantity received for every item.', 'warning'); return; }
+    busy(b, true, 'Saving…'); try { await api('confirmStockReq', S.token, id, list); toast('Received quantity saved.', 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not save.', 'danger'); busy(b, false); } return;
+  }
   if (t.closest('.sr-rep')) { $('.sr-repbox', row).classList.toggle('hidden'); return; }
   if (t.closest('.sr-send')) { const b = t.closest('.sr-send'), v = $('.sr-repbox input', row).value.trim(); if (!v) return; busy(b, true, '…'); try { await api('replyStockReq', S.token, id, v); toast('Reply sent.', 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not send.', 'danger'); busy(b, false); } return; }
   if (t.closest('.sr-recv')) { const b = t.closest('.sr-recv'); busy(b, true, '…'); try { await api('receiveStockReq', S.token, id); toast(id + ' marked Received.', 'success'); await loadStockReq(); } catch (er) { toast(er.message || 'Could not save.', 'danger'); busy(b, false); } return; }
@@ -2896,7 +2933,7 @@ $('#srCard').addEventListener('input', e => {
 });
 $('#srCard').addEventListener('change', e => {
   const R = S.sr, t = e.target, i = t.closest('[data-i]');
-  if (t.classList.contains('sr-it') && i) R.draft[+i.dataset.i].name = t.value;
+  if (t.classList.contains('sr-it') && i) { R.draft[+i.dataset.i].name = t.value; srPaint(); }
   else if (t.classList.contains('sr-pick')) R.sel[t.closest('.sr-r').dataset.id] = t.checked;
 });
 $('#srSelOpen').addEventListener('click', () => { S.sr.requests.forEach(x => { S.sr.sel[x.id] = x.status !== 'Received'; }); srPaint(); });
@@ -2984,8 +3021,30 @@ function mrModel() {
   });
   return { list, total };
 }
+/* ---- Reused photos (admin): follows the period filter ---- */
+S.pr = S.pr || { key: '', rows: [], staff: '' };
+async function prLoad() {
+  const card = $('#prCard'); if (!card) return;
+  if (!(S.user && S.user.role === 'Admin')) { show(card, false); return; }
+  const f = S.period.from || '', t = S.period.to || '', key = f + '|' + t;
+  if (S.pr.key !== key) {
+    S.pr.key = key;
+    try { const r = await api('getPhotoReuse', S.token, { from: f, to: t }); S.pr.rows = r.rows || []; }
+    catch (e) { S.pr.key = ''; show(card, false); return; }
+  }
+  prPaint();
+}
+function prPaint() {
+  const card = $('#prCard'), rows = S.pr.rows || []; show(card, rows.length > 0); if (!rows.length) return;
+  const cnt = new Map(); rows.forEach(r => cnt.set(r.staff, (cnt.get(r.staff) || 0) + 1));
+  $('#prSub').textContent = rows.length + ' record' + (rows.length === 1 ? '' : 's') + ' with a photo used before' + (S.period.from ? ' · ' + fmtD(S.period.from) + ' to ' + fmtD(S.period.to) : '');
+  $('#prStaff').innerHTML = '<button type="button" class="chip' + (S.pr.staff ? '' : ' active') + '" data-s="">All</button>' + Array.from(cnt.entries()).sort((a, b) => b[1] - a[1]).map(e => '<button type="button" class="chip' + (S.pr.staff === e[0] ? ' active' : '') + '" data-s="' + esc(e[0]) + '">' + esc(e[0]) + ' · ' + e[1] + '</button>').join('');
+  $('#prList').innerHTML = rows.filter(r => !S.pr.staff || r.staff === S.pr.staff).map(r => '<div class="mr-l d-block' + (r.same ? ' text-muted' : '') + '" style="border-bottom:1px solid var(--bs-border-color,#eee);padding:6px 0"><div class="d-flex justify-content-between gap-2"><b>' + esc(r.merchant || '-') + '</b><span class="small text-muted nw">' + esc(fmtD(r.date)) + '</span></div><div class="small">' + esc(r.staff) + (r.branch ? ' · ' + esc(r.branch) : '') + ' · ' + esc(r.activity) + ' · ' + r.n + ' photo' + (r.n > 1 ? 's' : '') + '</div><div class="small text-muted">Same as ' + esc(r.oMerchant || '-') + ' · ' + esc(r.oStaff) + ' · ' + esc(fmtD(r.oDate)) + (r.same ? ' · same merchant' : '') + '</div></div>').join('');
+}
+$('#prStaff').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.pr.staff = b.dataset.s; prPaint(); });
 function mrRender() {
   const card = $('#mrCard'), on = isWide() && (S.agg || []).length > 0; show(card, on); if (!on) return;
+  prLoad();
   const m = mrModel();
   $('#mrPeriod').textContent = (S.period.from ? 'Follows the period filter · ' + fmtD(S.period.from) + ' to ' + fmtD(S.period.to) + ' · ' : '') + nfmt(m.total) + ' record' + (m.total === 1 ? '' : 's');
   const by = (rows, k, empty) => { const q = new Map(); rows.forEach(a => { const l = String(a[k] || '') || empty; q.set(l, (q.get(l) || 0) + a.count); }); return Array.from(q.entries()).sort((x, y) => y[1] - x[1]).slice(0, 12); };
@@ -3291,7 +3350,7 @@ function renderUsers(list) {
   $('#userList').innerHTML = list.map((u, i) =>
     '<div class="user-row"><div class="avatar">' + esc(u.username.charAt(0).toUpperCase()) + '</div>' +
     '<div class="flex-grow-1"><div class="fw-semibold">' + esc(u.username) + (u.staffId ? ' <span class="pill">' + esc(u.staffId) + '</span>' : ' <span class="pill" style="background:#fde8e8;color:#b42318">no Staff ID</span>') + (u.branch ? ' <span class="pill">' + esc(u.branch) + '</span>' : '') + '</div>' +
-    '<small class="text-muted">' + esc(u.role) + (u.lastLogin ? ' · Last login ' + esc(fmtD(u.lastLogin)) : ' · Never signed in') + (u.groupId ? ' · Group ' + esc(u.groupId) : '') + (u.topicId ? ' · Topic ' + esc(u.topicId) : '') + (u.maxEdits != null || u.editDays != null ? ' · Edits ' + (u.maxEdits != null ? (u.maxEdits === 0 ? 'off' : u.maxEdits + '×') : 'default') + (u.editDays != null ? ', ' + u.editDays + ' day' + (u.editDays === 1 ? '' : 's') : '') : '') + '</small></div>' +
+    '<small class="text-muted">' + esc(roleName(u.role)) + (u.lastLogin ? ' · Last login ' + esc(fmtD(u.lastLogin)) : ' · Never signed in') + (u.groupId ? ' · Group ' + esc(u.groupId) : '') + (u.topicId ? ' · Topic ' + esc(u.topicId) : '') + (u.maxEdits != null || u.editDays != null ? ' · Edits ' + (u.maxEdits != null ? (u.maxEdits === 0 ? 'off' : u.maxEdits + '×') : 'default') + (u.editDays != null ? ', ' + u.editDays + ' day' + (u.editDays === 1 ? '' : 's') : '') : '') + '</small></div>' +
     accRow(u, i) +
     '<button class="btn btn-soft btn-sm" data-edit="' + i + '"><i class="bi bi-pencil"></i></button>' +
     '<button class="btn btn-outline-danger btn-sm border-0" data-del="' + i + '"><i class="bi bi-trash3"></i></button></div>'
@@ -3485,7 +3544,7 @@ const cfLv = f => f.off ? 0 : f.req ? 2 : 1;      // an extra field: Off / Optio
 /** The recommended Telegram message of an activity: only the lines that fit what the activity does (its boxes, returned items, items given, stock, devices, QR counts, result, review). The stamp is the last line. */
 function recTg(t, a) {
   const hasF = !!a.f, on = k => hasF ? lvl(a, k) > 0 : ['merchant', 'mid', 'tid', 'remarks', 'location'].includes(k);
-  const ret = a.ret && a.ret.items && a.ret.items.length, giv = a.giv && a.giv.on, isQr = /^qr$/i.test(t.name || ''), L = [];
+  const ret = a.ret && a.ret.items && a.ret.items.length, isQr = /^qr$/i.test(t.name || ''), L = [];
   L.push('🛠 <b>{title}</b>{batch}');
   if (a.review) L.push('{review}');
   if ((t.subs || []).length) L.push('🗂 Sub category: {sub}');
@@ -3508,7 +3567,7 @@ function recTg(t, a) {
   if (on('phone')) L.push('📞 Phone: {phone}');
   if (on('tag')) L.push('🏷 Tag: {tag}');
   if (on('remarks')) L.push('📝 Remarks: {remarks}');
-  if (a.stock || on('items') || ret || giv) L.push('📦 Stock: {stock}');
+  if (a.stock || on('items') || ret) L.push('📦 Stock: {stock}');
   L.push('{extra}');      // the added fields, Result / Reason, returned items, items given
   if (on('location')) L.push('{location}');
   if (on('commune')) L.push('🏘 District: {district}');
@@ -3541,18 +3600,13 @@ function ceDist(a) {
 function ceActPanel(t, ti, a, ai) {
   const nm = '<div class="ce-title"><input class="a-name ce-name" maxlength="40" placeholder="Activity name" value="' + esc(a.n) + '"><span class="ce-sub">· ' + esc(t.name) + ' · code</span><input class="a-code ce-code" maxlength="4" placeholder="–" title="Optional code added to the record ID" value="' + esc(a.code || '') + '"></div>';
   return '<div class="ce-pane" data-ti="' + ti + '"><div data-ai="' + ai + '" class="ce-act">' + ceHead(nm) +
-    '<div class="chips"><button type="button" class="chip a-flag' + (a.inst ? ' active' : '') + '" data-f="inst">Installed wording</button><button type="button" class="chip a-flag' + (a.pdf ? ' active' : '') + '" data-f="pdf" title="Also send this activity\'s photos to Telegram as one PDF file named Picture of [merchant]_[category] (videos are not included)">PDF of photos to Telegram</button><button type="button" class="chip a-flag' + (a.review ? ' active' : '') + '" data-f="review" title="Records of this activity stay Pending until the admin approves them or returns them to the staff member with a note">Needs admin review</button><button type="button" class="chip a-flag' + (a.tkChk === true ? ' active' : '') + '" data-f="tkChk" title="Default Off. On: before saving, the app checks for an open task of this merchant and offers to complete it, and task owners are alerted when someone else submits it.">Check open tasks</button><button type="button" class="chip a-flag' + (qcEff(t.name, a, '') ? ' active' : '') + '" data-f="qrchk" title="Staff enter how many QR materials they gave the merchant and must scan every one. A QR of another MID is refused and the admin is told.">Scan every QR</button><button type="button" class="chip a-flag' + (a.res && a.res.on ? ' active' : '') + '" data-f="resOn" title="Default Off. On: staff can mark a record Unsuccessful and choose a reason (the list below).">Track result</button><button type="button" class="chip a-flag' + (a.vt && a.vt.on ? ' active' : '') + '" data-f="vtOn" title="Default Off. On: staff choose a visit type (for example On site or Remote) and each type can earn different points.">Visit type</button><button type="button" class="chip a-flag' + (a.ret && a.ret.on ? ' active' : '') + '" data-f="retOn" title="Default Off. On: the form lists the returned items you set for this activity; each is 1 / N/a / Damaged / Lost, and linked ones reach Stock.">Returned items</button><button type="button" class="chip a-flag' + (a.giv && a.giv.on ? ' active' : '') + '" data-f="givOn" title="Default Off. On: the items you list are recorded as given to the merchant automatically; the user sees nothing.">Items given (auto)</button><button type="button" class="chip a-flag' + (a.dev ? ' active' : '') + '" data-f="dev" title="Default Off. On: staff can add more devices (POS / SB) of the same merchant in one submit; each has its own name, MID, TID and S/N, and one Telegram message lists them all.">Multiple devices</button></div>' +
+    '<div class="chips"><button type="button" class="chip a-flag' + (a.inst ? ' active' : '') + '" data-f="inst">Installed wording</button><button type="button" class="chip a-flag' + (a.pdf ? ' active' : '') + '" data-f="pdf" title="Also send this activity\'s photos to Telegram as one PDF file named Picture of [merchant]_[category] (videos are not included)">PDF of photos to Telegram</button><button type="button" class="chip a-flag' + (a.review ? ' active' : '') + '" data-f="review" title="Records of this activity stay Pending until the admin approves them or returns them to the staff member with a note">Needs admin review</button><button type="button" class="chip a-flag' + (a.tkChk === true ? ' active' : '') + '" data-f="tkChk" title="Default Off. On: before saving, the app checks for an open task of this merchant and offers to complete it, and task owners are alerted when someone else submits it.">Check open tasks</button><button type="button" class="chip a-flag' + (qcEff(t.name, a, '') ? ' active' : '') + '" data-f="qrchk" title="Staff enter how many QR materials they gave the merchant and must scan every one. A QR of another MID is refused and the admin is told.">Scan every QR</button><button type="button" class="chip a-flag' + (a.res && a.res.on ? ' active' : '') + '" data-f="resOn" title="Default Off. On: staff can mark a record Unsuccessful and choose a reason (the list below).">Track result</button><button type="button" class="chip a-flag' + (a.vt && a.vt.on ? ' active' : '') + '" data-f="vtOn" title="Default Off. On: staff choose a visit type (for example On site or Remote) and each type can earn different points.">Visit type</button><button type="button" class="chip a-flag' + (a.ret && a.ret.on ? ' active' : '') + '" data-f="retOn" title="Default Off. On: the form lists the returned items you set for this activity; each is 1 / N/a / Damaged / Lost, and linked ones reach Stock.">Returned items</button><button type="button" class="chip a-flag' + (a.dev ? ' active' : '') + '" data-f="dev" title="Default Off. On: staff can add more devices (POS / SB) of the same merchant in one submit; each has its own name, MID, TID and S/N, and one Telegram message lists them all.">Multiple devices</button></div>' +
     (a.ret && a.ret.on ? '<div class="ce-dev small"><div class="ce-lab">RETURNED ITEMS <span class="fw-normal text-muted">(staff choose 1 / N/a / Damaged / Lost for each)</span></div>' +
       (a.ret.items || []).map((x, k) => '<div class="d-flex align-items-center gap-1 py-1 border-bottom" data-rk="' + k + '"><span class="flex-grow-1 text-truncate">' + esc(x.n) + '</span><span class="fl-seg flex-none">' + [[0, 'Record only'], [1, 'Stock']].map(p => '<button type="button" class="a-rets' + ((x.s ? 1 : 0) === p[0] ? ' active' : '') + '" data-v="1" data-s="' + p[0] + '">' + p[1] + '</button>').join('') + '</span><button type="button" class="btn btn-sm btn-outline-danger border-0 a-retdel" data-k="' + k + '" aria-label="Remove"><i class="bi bi-x"></i></button></div>').join('') +
       '<div class="small text-muted fw-bold mt-2">ADD FROM STOCK <span class="fw-normal">(S/N items are found by the TID on the form; the user types nothing)</span></div><div class="chips mb-2">' + (((S.stockItems || []).filter(x => !(a.ret.items || []).some(y => y.n.toLowerCase() === x.name.toLowerCase())).map(x => '<button type="button" class="chip a-retpick" data-n="' + esc(x.name) + '">+ ' + esc(x.name) + (x.kind === 'serial' ? ' (S/N)' : '') + '</button>').join('')) || '<span class="text-muted">None left</span>') + '</div>' +
       '<div class="input-group input-group-sm"><input class="form-control a-retin" maxlength="40" placeholder="Or type a name (record only), e.g. Charging Dock"><button type="button" class="btn btn-soft a-retadd">Add</button></div>' +
       '<button type="button" class="btn btn-soft btn-sm mt-2 a-retall"><i class="bi bi-files me-1"></i>Copy this list to all POS and Sound Box activities</button>' +
       '<div class="text-muted mt-2">Stock items: 1 and Damaged wait for you in Stock; Lost is only logged and stock changes only if you decide. N/a does nothing. Record only items are just saved on the record.</div></div>' : '') +
-    (a.giv && a.giv.on ? '<div class="ce-dev small"><div class="ce-lab">ITEMS GIVEN AUTOMATICALLY <span class="fw-normal text-muted">(never shown to the user)</span></div>' +
-      (a.giv.items || []).map((x, k) => '<div class="d-flex align-items-center gap-1 py-1 border-bottom" data-gk="' + k + '"><span class="flex-grow-1 text-truncate">' + esc(x.n) + '</span><span class="fl-seg flex-none">' + [[0, 'Record only'], [1, 'Stock']].map(p => '<button type="button" class="a-gvs' + ((x.s ? 1 : 0) === p[0] ? ' active' : '') + '" data-v="1" data-s="' + p[0] + '">' + p[1] + '</button>').join('') + '</span><button type="button" class="btn btn-sm btn-outline-danger border-0 a-gvdel" data-k="' + k + '" aria-label="Remove"><i class="bi bi-x"></i></button></div>').join('') +
-      '<div class="small text-muted fw-bold mt-2">ADD FROM STOCK <span class="fw-normal">(quantity items)</span></div><div class="chips mb-2">' + (((S.stockItems || []).filter(x => x.kind === 'qty' && !(a.giv.items || []).some(y => y.n.toLowerCase() === x.name.toLowerCase())).map(x => '<button type="button" class="chip a-gvpick" data-n="' + esc(x.name) + '">+ ' + esc(x.name) + '</button>').join('')) || '<span class="text-muted">None left</span>') + '</div>' +
-      '<div class="input-group input-group-sm"><input class="form-control a-gvin" maxlength="40" placeholder="Or type a name (record only), e.g. AC Power Cable"><button type="button" class="btn btn-soft a-gvadd">Add</button></div>' +
-      '<div class="text-muted mt-2">Record only = only written on the record (for sets that go with the POS / SB). Stock = 1 is also cut from Stock. Nothing is given when the result is Unsuccessful.</div></div>' : '') +
     (a.vt && a.vt.on ? '<div class="ce-dev small"><div class="ce-lab">VISIT TYPES AND POINTS <span class="fw-normal text-muted">(blank points = the activity\'s normal points)</span></div><div class="d-flex align-items-center gap-2 mb-2"><span class="text-muted">Box name (form and Telegram)</span><input class="form-control form-control-sm a-vtname" maxlength="30" placeholder="Visit type" value="' + esc(a.vt.name || '') + '"></div>' + (a.vt.o || []).map((x, k) => '<div class="row g-2 align-items-end mb-1" data-vk="' + k + '"><div class="col-5"><div class="text-muted">Name</div><input class="form-control form-control-sm a-vtn" maxlength="30" value="' + esc(x.n) + '"></div><div class="col-3"><div class="text-muted">Successful</div><input class="form-control form-control-sm a-vtp" type="number" min="0" step="0.5" value="' + (x.p || '') + '"></div><div class="col-3"><div class="text-muted">Unsuccessful</div><input class="form-control form-control-sm a-vtf" type="number" min="0" step="0.5" value="' + (x.pf || '') + '"></div><div class="col-1">' + ((a.vt.o || []).length > 2 ? '<button type="button" class="btn btn-sm btn-outline-danger border-0 a-vtdel" aria-label="Remove"><i class="bi bi-x-lg"></i></button>' : '') + '</div></div>').join('') + ((a.vt.o || []).length < 4 ? '<button type="button" class="btn btn-soft btn-sm mt-1 a-vtadd"><i class="bi bi-plus-lg me-1"></i>Add visit type</button>' : '') + '</div>' : '') +
     '<div class="ce-pts"><div class="ce-lab">POINTS <span class="fw-normal text-muted">(for the Points tab; blank or 0 = no points)</span></div><div class="row g-2"><div class="col-6"><div class="small text-muted">Per successful action</div><input class="form-control form-control-sm a-pt" type="number" min="0" max="10000" step="0.5" value="' + (a.pt || '') + '"></div>' + (a.res && a.res.on ? '<div class="col-6"><div class="small text-muted">Per unsuccessful action</div><input class="form-control form-control-sm a-ptf" type="number" min="0" max="10000" step="0.5" value="' + (a.ptFail || '') + '"></div>' : '') + '</div>' + (a.review ? '<div class="row g-2 mt-0"><div class="col-12"><div class="small text-muted">Needs review: the record earns <b>no points while Pending</b>. Approved = the points above.<br>Other points (Rejected, or closed by the staff)</div><input class="form-control form-control-sm a-pto" type="number" min="0" max="10000" step="0.5" value="' + (a.ptOther || '') + '"></div></div>' : '') + ceBonus(t, a, ai) + ceSched(a) + ceDist(a) + '<div class="small text-muted mt-1">A change applies to new records only; records already saved keep the points they earned.</div>' +
       '<div class="d-flex align-items-center gap-2 mt-2"><button type="button" class="chip a-bulk' + (a.bulk ? ' active' : '') + '">Bulk KPI log</button><span class="small text-muted">' + (a.bulk ? 'On: hidden from the New tab. Staff log it from the Points tab (one merchant per line).' : 'Off: normal activity on the New tab.') + '</span></div></div>' +
@@ -3741,11 +3795,6 @@ $('#catList').addEventListener('click', e => {
   }
   else if (e.target.closest('.a-flag') && e.target.closest('.a-flag').dataset.f === 'resOn') { const a = t.acts[ai], r = a.res || {}; a.res = { on: !r.on, r: (r.r && r.r.length) ? r.r : RES_DEFAULT.slice(), o: r.o !== false, ph: r.ph === true }; renderCatEditor(); }
   else if (e.target.closest('.a-flag') && e.target.closest('.a-flag').dataset.f === 'retOn') { const a = t.acts[ai]; a.ret = a.ret && a.ret.on ? Object.assign({}, a.ret, { on: false }) : { on: true, items: (a.ret && a.ret.items && a.ret.items.length) ? a.ret.items : [['POS Terminal', 0], ['SIM Card', 1], ['POS Standee', 1], ['Battery', 1], ['AC Power Adaptor', 1], ['AC Power Cable', 1], ['Charging Dock', 0], ['POS Stand Holder', 0]].map(p => ({ n: p[0], s: !!p[1] })) }; renderCatEditor(); }
-  else if (e.target.closest('.a-flag') && e.target.closest('.a-flag').dataset.f === 'givOn') { const a = t.acts[ai]; a.giv = a.giv && a.giv.on ? Object.assign({}, a.giv, { on: false }) : { on: true, items: (a.giv && a.giv.items && a.giv.items.length) ? a.giv.items : [{ n: 'AC Power Adaptor', s: false }, { n: 'AC Power Cable', s: false }] }; renderCatEditor(); }
-  else if (e.target.closest('.a-gvs')) { const k = +e.target.closest('[data-gk]').dataset.gk, x = t.acts[ai].giv.items[k], on = e.target.closest('.a-gvs').dataset.s === '1'; if (on && stkKind(x.n) !== 'qty') { toast('"' + x.n + '" is not a quantity item in Stock. Add it in Stock first.', 'warning'); return; } x.s = on; renderCatEditor(); }
-  else if (e.target.closest('.a-gvpick')) { const a = t.acts[ai]; a.giv.items = (a.giv.items || []).concat({ n: e.target.closest('.a-gvpick').dataset.n, s: true }); renderCatEditor(); }
-  else if (e.target.closest('.a-gvdel')) { t.acts[ai].giv.items.splice(+e.target.closest('.a-gvdel').dataset.k, 1); renderCatEditor(); }
-  else if (e.target.closest('.a-gvadd')) { const a = t.acts[ai], nm = retClean([$('.a-gvin', e.target.closest('[data-ai]')).value])[0]; if (nm && !(a.giv.items || []).some(y => y.n.toLowerCase() === nm.toLowerCase())) a.giv.items = (a.giv.items || []).concat({ n: nm, s: false }); renderCatEditor(); }
   else if (e.target.closest('.a-rets')) { const k = +e.target.closest('[data-rk]').dataset.rk, x = t.acts[ai].ret.items[k], on = e.target.closest('.a-rets').dataset.s === '1'; if (on && !stkKind(x.n)) { toast('"' + x.n + '" is not an item in Stock. Add it in Stock first.', 'warning'); return; } x.s = on; renderCatEditor(); }
   else if (e.target.closest('.a-retpick')) { const a = t.acts[ai]; a.ret.items = (a.ret.items || []).concat({ n: e.target.closest('.a-retpick').dataset.n, s: true }); renderCatEditor(); }
   else if (e.target.closest('.a-retall')) {
@@ -3913,7 +3962,7 @@ function ccPaint(d) {
   $('#ccOn').checked = d.on; $('#ccLabel').value = d.label; $('#ccStatus').textContent = d.on ? 'On' : 'Off';
   const chip = (u, role) => '<button type="button" class="chip cc-p' + (u.skip ? '' : ' active') + '" data-u="' + esc(u.name) + '" title="' + (u.tg ? 'Mentioned as ' + esc(u.tg) : 'No Telegram username yet: this person cannot be mentioned') + '">' + esc(u.name) + (role === 'sup' && u.branch ? ' · ' + esc(u.branch) : '') + (u.tg ? '' : ' ⚠') + '</button>';
   $('#ccAdmins').innerHTML = d.adminList.length ? d.adminList.map(u => chip(u, 'adm')).join('') : '<span class="small text-muted">No admin accounts.</span>';
-  $('#ccSups').innerHTML = d.supList.length ? d.supList.map(u => chip(u, 'sup')).join('') : '<span class="small text-muted">No supervisor accounts.</span>';
+  $('#ccSups').innerHTML = d.supList.length ? d.supList.map(u => chip(u, 'sup')).join('') : '<span class="small text-muted">No Admin Lite accounts.</span>';
   $('#ccPrev').innerHTML = d.preview.length ? d.preview.map(b => '<div><b>' + esc(b.branch) + '</b>: ' + (b.people.length ? b.people.map(p => p.tg ? esc(p.tg) : '<span class="text-muted">' + esc(p.name) + ' (no username)</span>').join(' ') : '<span class="text-muted">nobody</span>') + '</div>').join('') : '<span class="text-muted">No staff with a branch code yet.</span>';
 }
 async function loadCc() { try { ccPaint(await api('getCcConfig', S.token)); ccNote('', true); } catch (e) { ccNote(e.message, false); } }
@@ -4043,7 +4092,7 @@ const stPillOf = st => '<span class="st-pill ' + (st === 'In stock' || st === 'R
 async function loadStock(light) {
   const admin = S.user.role === 'Admin', my = S.st.seq = (S.st.seq || 0) + 1;
   if (!admin && !S.st.init) { S.st.init = true; S.st.branch = String(S.user.branch || '').toUpperCase().split(/[\s,;]+/).filter(Boolean)[0] || ''; }      // a supervisor starts on their own branch and may look at the others
-  show($('#stBranchWrap'), true); show($('#stItemsCard'), admin);
+  show($('#stBranchWrap'), admin); show($('#stItemsCard'), admin); ['#stInCard', '#stResvCard'].forEach(id => show($(id), admin));      // Admin Lite: view only, own branch only
   try {
     $('#pane-stock').classList.add('is-loading');
     const d = await api('getStockDash', S.token, { from: stFrom(), branch: S.st.branch, item: S.st.item });
@@ -4080,15 +4129,17 @@ bindSlicer('stPeriod', 'fPeriodX', () => {});
 for (const [box, key] of [['stPeriod', 'period'], ['stBranch', 'branch'], ['stItem', 'item']]) $('#' + box).addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.st[key] = b.dataset.v; $$('.chip', $('#' + box)).forEach(x => x.classList.toggle('active', x === b)); loadStock(true); });
 /* ---- returns waiting for a decision (admin / supervisor) ---- */
 async function loadPending() {
+  if (!S.user || S.user.role !== 'Admin') { show($('#stPendCard'), false); return; }
   try {
     const d = await api('getStockPending', S.token), lost = d.lost || [], n = d.sns.length + d.qty.reduce((a, q) => a + q.n, 0) + lost.length;
     $('#stPendN').textContent = n; show($('#stPendCard'), n > 0);
     const opts = '<div class="d-flex flex-wrap gap-2 mt-2 pd-act"><button type="button" class="btn btn-success btn-sm pd-in">In stock</button><button type="button" class="btn btn-outline-danger btn-sm pd-fa">Faulty…</button><button type="button" class="btn btn-outline-secondary btn-sm pd-ho">Send to HO</button></div><div class="hidden pd-why mt-2"><input class="form-control form-control-sm pd-reason" maxlength="100" placeholder="Reason it is faulty"><button type="button" class="btn btn-danger btn-sm mt-2 pd-fa-ok">Mark faulty</button></div>';
-    $('#stPend').innerHTML = d.sns.map(x => '<div class="rv-item" data-sn="' + esc(x.sn) + '"><div class="d-flex justify-content-between gap-2"><b>' + esc(x.sn) + '</b><span class="small text-muted">' + esc(x.item) + ' · ' + esc(x.branch) + '</span></div>' +
-        '<div class="small text-muted">' + esc([x.merchant ? 'from ' + x.merchant : '', x.mid ? 'MID ' + x.mid : '', x.by ? 'by ' + x.by : '', x.date ? fmtD(x.date) : ''].filter(Boolean).join(' · ')) + '</div>' + (x.note ? '<div class="rv-note">' + esc(x.note) + '</div>' : '') + opts + '</div>').join('') +
-      d.qty.map(q => '<div class="rv-item" data-item="' + esc(q.item) + '" data-branch="' + esc(q.branch) + '" data-max="' + q.n + '"><div class="d-flex justify-content-between gap-2"><b>' + esc(q.item) + '</b><span class="small text-muted">' + esc(q.branch) + ' · ' + q.n + ' waiting</span></div>' +
-        '<div class="small text-muted">' + esc([q.merchant ? 'last from ' + q.merchant : '', q.by ? 'by ' + q.by : ''].filter(Boolean).join(' · ')) + '</div>' + (q.note ? '<div class="rv-note">' + esc(q.note) + '</div>' : '') +
-        '<div class="d-flex align-items-center gap-2 mt-2"><span class="small">Quantity</span><input type="number" min="1" max="' + q.n + '" value="' + q.n + '" class="form-control form-control-sm pd-qty" style="max-width:90px"></div>' + opts + '</div>').join('') +
+    const pk = {}, pko = [];      // one package per merchant + record ID: every returned item of that record is decided together
+    d.sns.forEach(x => { const k = (x.merchant || '') + '\u0001' + (x.rec || x.sn); if (!pk[k]) { pk[k] = { merchant: x.merchant, mid: x.mid, rec: x.rec, by: x.by, date: x.date, notes: [], lines: [] }; pko.push(k); } pk[k].lines.push({ sn: x.sn, t: '<b>' + esc(x.sn) + '</b> · ' + esc(x.item) + ' <span class="text-muted">' + esc(x.branch) + '</span>' }); if (x.note) pk[k].notes.push(x.note); });
+    d.qty.forEach(q => { const k = (q.merchant || '') + '\u0001' + (q.rec || q.item + q.branch); if (!pk[k]) { pk[k] = { merchant: q.merchant, mid: q.mid, rec: q.rec, by: q.by, date: '', notes: [], lines: [] }; pko.push(k); } pk[k].lines.push({ item: q.item, branch: q.branch, rec: q.rec || '', qty: q.n, t: '<b>' + esc(q.item) + '</b> × ' + q.n + ' <span class="text-muted">' + esc(q.branch) + '</span>' }); if (q.note) pk[k].notes.push(q.note); });
+    $('#stPend').innerHTML = pko.map(k => { const g = pk[k]; return '<div class="rv-item pd-pack" data-lines="' + esc(JSON.stringify(g.lines.map(l => ({ sn: l.sn, item: l.item, branch: l.branch, rec: l.rec, qty: l.qty })))) + '"><div class="d-flex justify-content-between gap-2"><b>' + esc(g.merchant || 'Package') + '</b><span class="small text-muted">' + g.lines.length + ' item' + (g.lines.length > 1 ? 's' : '') + '</span></div>' +
+        '<div class="small text-muted">' + esc([g.mid ? 'MID ' + g.mid : '', g.rec ? 'Record ' + g.rec : '', g.by ? 'by ' + g.by : '', g.date ? fmtD(g.date) : ''].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="small mt-1">' + g.lines.map(l => '<div>' + l.t + '</div>').join('') + '</div>' + (g.notes.length ? '<div class="rv-note">' + esc(g.notes.filter((x, i, a) => a.indexOf(x) === i).join(' · ')) + '</div>' : '') + opts + '</div>'; }).join('') +
       lost.map(x => '<div class="rv-item" data-lrec="' + esc(x.rec) + '" data-litem="' + esc(x.item) + '" data-lsn="' + esc(x.sn || '') + '"><div class="d-flex justify-content-between gap-2"><b>' + esc(x.item) + (x.sn ? ' ' + esc(x.sn) : ' ×' + x.n) + '</b><span class="badge text-bg-secondary">Lost</span></div><div class="small text-muted">' + esc([x.by, x.merchant, x.mid ? 'MID ' + x.mid : '', x.date ? fmtD(x.date) : ''].filter(Boolean).join(' · ')) + '</div><div class="d-flex flex-wrap gap-2 mt-2"><button type="button" class="btn btn-success btn-sm pd-found">Found: back in stock</button><button type="button" class="btn btn-outline-secondary btn-sm pd-lost">Confirm lost</button></div></div>').join('');
   } catch (e) { show($('#stPendCard'), false); }
 }
@@ -4102,11 +4153,14 @@ $('#stPend').addEventListener('click', async e => {
   }
   if (e.target.closest('.pd-fa')) { show($('.pd-why', it), true); $('.pd-reason', it).focus(); return; }
   const dec = e.target.closest('.pd-in') ? 'in' : e.target.closest('.pd-ho') ? 'ho' : e.target.closest('.pd-fa-ok') ? 'faulty' : ''; if (!dec) return;
-  const f = { decision: dec, reason: dec === 'faulty' ? $('.pd-reason', it).value.trim() : '' };
-  if (it.dataset.sn) f.sn = it.dataset.sn; else { f.item = it.dataset.item; f.branch = it.dataset.branch; f.qty = +$('.pd-qty', it).value; }
-  if (dec === 'faulty' && !f.reason) { toast('Write the reason it is faulty.', 'warning'); return; }
+  const reason = dec === 'faulty' ? $('.pd-reason', it).value.trim() : '';
+  if (dec === 'faulty' && !reason) { toast('Write the reason it is faulty.', 'warning'); return; }
+  let lines = []; try { lines = JSON.parse(it.dataset.lines || '[]'); } catch (x) {}
   busy(e.target.closest('button'), true, 'Saving…');
-  try { await api('stockDecide', S.token, f); toast('Saved', 'success'); loadStock(); } catch (ex) { toast(ex.message, 'danger'); busy(e.target.closest('button'), false); }
+  try {
+    for (const l of lines) await api('stockDecide', S.token, l.sn ? { decision: dec, reason, sn: l.sn } : { decision: dec, reason, item: l.item, branch: l.branch, qty: l.qty, rec: l.rec });
+    toast('Saved', 'success'); loadStock();
+  } catch (ex) { toast(ex.message, 'danger'); busy(e.target.closest('button'), false); loadStock(); }
 });
 $('#rqSave').addEventListener('click', async () => {
   const btn = $('#rqSave'), msg = $('#rqMsg'); msg.textContent = '';
@@ -4187,7 +4241,7 @@ let snFindT = null; $('#snFind').addEventListener('input', () => { clearTimeout(
 async function loadSnRows() {
   try {
     const d = await api('getStockSNs', S.token, { status: S.st.status, q: $('#snFind').value.trim(), item: S.st.item, branch: S.st.branch });
-    $('#snRows').innerHTML = d.rows.length ? d.rows.map(r => '<div class="sn-row" data-sn="' + esc(r.sn) + '" data-st="' + esc(r.status) + '" style="cursor:default"><div class="min-w-0"><b>' + esc(r.sn) + '</b> ' + stPillOf(r.status) + '<div class="small text-muted text-truncate">' + esc(r.item) + (r.simNo ? ' · 📶 ' + esc(r.simNo) : '') + (r.company ? ' · ' + esc(r.company) : '') + ' · ' + esc(r.branch) + (r.merchant ? ' · ' + esc(r.merchant) + (r.mid ? ' (MID ' + esc(r.mid) + ')' : '') : '') + (r.tid ? ' · TID ' + esc(r.tid) : '') + (r.usedBy ? ' · ' + esc(r.usedBy) : '') + (r.usedDate ? ' · ' + esc(fmtD(r.usedDate)) : '') + (r.pair ? ' · paired with ' + esc(r.pair) : '') + (r.reason ? ' · ' + esc(r.reason) : '') + (r.rec ? ' · ' + esc(r.rec) : '') + '</div></div>' + (S.user.role === 'Admin' || String(r.branch).toUpperCase() === S.st.mine ? '<button type="button" class="btn btn-soft btn-sm flex-none sn-adj">' + (r.status === 'Reserved' ? 'Release' : 'Change') + '</button>' : '') + '</div>').join('') + (d.total > d.rows.length ? '<div class="small text-muted">Showing ' + d.rows.length + ' of ' + d.total + '. Search to narrow down.</div>' : '') : '<div class="small text-muted">No serial numbers here.</div>';
+    $('#snRows').innerHTML = d.rows.length ? d.rows.map(r => '<div class="sn-row" data-sn="' + esc(r.sn) + '" data-st="' + esc(r.status) + '" style="cursor:default"><div class="min-w-0"><b>' + esc(r.sn) + '</b> ' + stPillOf(r.status) + '<div class="small text-muted text-truncate">' + esc(r.item) + (r.simNo ? ' · 📶 ' + esc(r.simNo) : '') + (r.company ? ' · ' + esc(r.company) : '') + ' · ' + esc(r.branch) + (r.merchant ? ' · ' + esc(r.merchant) + (r.mid ? ' (MID ' + esc(r.mid) + ')' : '') : '') + (r.tid ? ' · TID ' + esc(r.tid) : '') + (r.usedBy ? ' · ' + esc(r.usedBy) : '') + (r.usedDate ? ' · ' + esc(fmtD(r.usedDate)) : '') + (r.pair ? ' · paired with ' + esc(r.pair) : '') + (r.reason ? ' · ' + esc(r.reason) : '') + (r.rec ? ' · ' + esc(r.rec) : '') + '</div></div>' + (S.user.role === 'Admin' ? '<button type="button" class="btn btn-soft btn-sm flex-none sn-adj">' + (r.status === 'Reserved' ? 'Release' : 'Change') + '</button>' : '') + '</div>').join('') + (d.total > d.rows.length ? '<div class="small text-muted">Showing ' + d.rows.length + ' of ' + d.total + '. Search to narrow down.</div>' : '') : '<div class="small text-muted">No serial numbers here.</div>';
   } catch (e) { toast(e.message, 'danger'); }
 }
 const adjModal = new bootstrap.Modal($('#adjModal')); S.adj = { sn: '', status: 'In stock' };
@@ -4659,9 +4713,9 @@ function deskBuild() {
   Object.keys(sec).forEach(id => { const el = $('#' + id); if (el) el.dataset.sec = sec[id]; });
   $$('#pane-users > .card-x').forEach(el => { if (!el.dataset.sec) el.dataset.sec = 'staff'; });
   $$('#pane-stock > .card-x').forEach(el => { if (/^\s*(Serial numbers|Returns waiting|Recent movements|Stock items)/i.test(el.textContent)) el.classList.add('span-all'); });
-  $('#deskNav').innerHTML = '<div class="dn-brand"><b>MS SR HUB WEB APP</b><span>' + (S.user.role === 'Admin' ? 'Admin console' : 'Supervisor console') + ' · desktop</span></div>' +
+  $('#deskNav').innerHTML = '<div class="dn-brand"><b>MS SR HUB WEB APP</b><span>' + (S.user.role === 'Admin' ? 'Admin console' : 'Admin Lite console') + ' · desktop</span></div>' +
     deskItems().map(it => it.length === 1 ? '<div class="dn-grp">' + it[0] + '</div>' : '<button type="button" class="dn-it" data-k="' + it[0] + '"><i class="bi ' + it[1] + '"></i><span>' + it[2] + '</span>' + (it[0] === 'review' ? '<em class="dn-badge hidden" id="dnBadge">0</em>' : '') + (it[0] === 'tasks' ? '<em class="dn-badge hidden" id="dnTkBadge">0</em>' : '') + '</button>').join('') +
-    '<div class="dn-foot"><div class="small">Signed in as <b>' + esc(S.user.username) + '</b> · ' + esc(S.user.role) + '</div><div class="d-flex gap-2 mt-2"><button type="button" class="dn-mini" data-k="pin" title="Change my PIN"><i class="bi bi-key"></i></button><button type="button" class="dn-mini" data-k="theme" title="Light / dark mode"><i class="bi bi-moon-stars"></i></button><button type="button" class="dn-mini" data-k="out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button></div></div>';
+    '<div class="dn-foot"><div class="small">Signed in as <b>' + esc(S.user.username) + '</b> · ' + esc(roleName(S.user.role)) + '</div><div class="d-flex gap-2 mt-2"><button type="button" class="dn-mini" data-k="pin" title="Change my PIN"><i class="bi bi-key"></i></button><button type="button" class="dn-mini" data-k="theme" title="Light / dark mode"><i class="bi bi-moon-stars"></i></button><button type="button" class="dn-mini" data-k="out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button></div></div>';
   $('#deskNav').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) deskGo(b.dataset.k); });
   paintPending();
 }
@@ -5229,7 +5283,7 @@ function paintUTabs() {
   const role = $('#uRole').value, items = ['records', 'tasks'].concat(role === 'Supervisor' ? ['stock'] : []).concat(['points']);
   show($('#uTabsW'), role !== 'Admin');
   $('#uTabs').innerHTML = items.map(k => '<button type="button" class="chip' + (S.uTabs.set.has(k) ? ' active' : '') + '" data-k="' + k + '">' + TAB_NAMES[k] + '</button>').join('') + (S.uTabs.custom ? '<button type="button" class="chip" data-k="__reset">Reset to default</button>' : '');
-  $('#uTabsHint').textContent = S.uTabs.custom ? 'Custom: this person sees New and the ticked tabs only.' : 'Default for ' + role + ': New, ' + tabDefaults(role).filter(k => k !== 'stock' || role === 'Supervisor').map(k => TAB_NAMES[k]).join(', ') + '.';
+  $('#uTabsHint').textContent = S.uTabs.custom ? 'Custom: this person sees New and the ticked tabs only.' : 'Default for ' + roleName(role) + ': New, ' + tabDefaults(role).filter(k => k !== 'stock' || role === 'Supervisor').map(k => TAB_NAMES[k]).join(', ') + '.';
 }
 $('#uTabs').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
