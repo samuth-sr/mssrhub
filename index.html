@@ -22,7 +22,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" media="print" onload="this.media='all'">
 
-  <link href="style.css?v=212" rel="stylesheet">
+  <link href="style.css?v=215" rel="stylesheet">
 </head>
 <body>
 
@@ -396,10 +396,10 @@
 
       <div class="card-x" id="auditCard">
         <div class="d-flex justify-content-between align-items-center mb-2"><div class="fw-bold"><i class="bi bi-journal-text me-1"></i>Audit log</div><span class="d-flex align-items-center gap-2"><span class="small text-muted" id="auN"></span><button type="button" class="btn btn-soft btn-sm" id="auReload"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button></span></div>
-        <div class="small text-muted mb-2">Every edit and every review decision on a record: who, when, what changed. The same lines are in the <b>Audit Log</b> tab of the Google Sheet.</div>
+        <div class="small text-muted mb-2">Every edit and review decision on a record, and every admin change: points, created, deleted and settings (who, when, old → new). The same lines are in the <b>Audit Log</b> tab of the Google Sheet. <b>Points / Created / Deleted / Changed</b> show the admin changes.</div>
         <div class="chips mb-2" id="auEv"></div>
         <input id="auQ" class="form-control form-control-sm mb-2" placeholder="Search record ID, staff, merchant, MID, change…" autocomplete="off">
-        <div class="au-wrap"><table class="au-t"><thead><tr><th>Time</th><th>Record</th><th>Event</th><th>By</th><th>Merchant / MID</th><th>What changed / note</th></tr></thead><tbody id="auBody"></tbody></table></div>
+        <div class="au-wrap"><table class="au-t"><thead><tr><th>Time</th><th>Record / area</th><th>Event</th><th>By</th><th>Merchant / MID</th><th>What changed / note</th></tr></thead><tbody id="auBody"></tbody></table></div>
       </div>
       <div class="card-x" id="archCard">
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -1065,7 +1065,7 @@
   </div>
 </div>
 
-<div id="appVer" class="app-ver" aria-hidden="true">v2.3.0</div>
+<div id="appVer" class="app-ver" aria-hidden="true">v2.6.0</div>
 
 <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" id="toasts" style="margin-top: env(safe-area-inset-top)"></div>
 
@@ -1073,6 +1073,6 @@
 <!-- Chart.js, Leaflet and ZXing are loaded by app.js after the app is up (ensureLib), so they do not slow the first screen -->
 
 <script src="config.js" defer></script>
-<script src="app.js?v=212" defer></script>
+<script src="app.js?v=215" defer></script>
 </body>
 </html>
