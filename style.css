@@ -758,3 +758,5 @@ body.desk .desk-title{font-size:1.5rem;font-weight:800;color:#1c1d3b}
 .mr-l{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;padding:2px 0}.mr-l b{font-weight:700}.mr-h{font-size:.72rem;letter-spacing:.04em;color:var(--muted,#777);margin-top:8px;font-weight:700}
 
 .yn-row.yn-lock .form-check-input:disabled{opacity:1;cursor:not-allowed}.yn-row.yn-lock .yn-t::after{content:' \1F512';font-size:.85em}
+
+.dev-row .dv-hd{cursor:pointer;user-select:none}.dev-row .dv-chev{transition:transform .15s;font-size:.8rem}.dev-row.dv-col .dv-chev{transform:rotate(-90deg)}.dev-row.dv-col .dev-body{display:none}.dev-row .dv-sum{display:none;max-width:60vw}.dev-row.dv-col .dv-sum{display:inline}.dev-row .min-w-0{min-width:0}
