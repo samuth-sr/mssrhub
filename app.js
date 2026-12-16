@@ -1958,7 +1958,7 @@ $('#submitBtn').addEventListener('click', async () => {
     if (defer && r.deferred) await qAdd(leadIx.map((i, k) => ({ id: S.user.username + '|' + r.stamps[i], stamp: r.stamps[i], user: S.user.username, n: k + 1, total: leadIx.length, photos: photoSets[i], docs: docSets[i], tries: 0, next: 0, t: Date.now() })));
     r.telegram = defer && r.deferred ? 'photos are sending in the background' : r.telegram;
     r.secs = ((Date.now() - t0) / 1000).toFixed(1);
-    const slow = r.ms && r.ms.total > 5000 ? ' [server ' + (r.ms.total / 1000).toFixed(1) + 's: prepare ' + (r.ms.prep / 1000).toFixed(1) + 's, waited for other requests ' + (r.ms.lock / 1000).toFixed(1) + 's, sheet write ' + (r.ms.work / 1000).toFixed(1) + 's]' : '';
+    const slow = r.ms && r.ms.total > 3000 ? ' [server ' + (r.ms.total / 1000).toFixed(1) + 's: prepare ' + (r.ms.prep / 1000).toFixed(1) + 's, waited for other requests ' + (r.ms.lock / 1000).toFixed(1) + 's, sheet work ' + (r.ms.work / 1000).toFixed(1) + 's (' + Object.keys(r.ms.parts || {}).map(k => k + ' ' + (r.ms.parts[k] / 1000).toFixed(1)).join(', ') + ')]' : '';
     toast('Saved ' + r.saved + ' ' + curType + ' (' + r.stamps[0] + (r.stamps.length > 1 ? ' … ' + r.stamps[r.stamps.length - 1].slice(-3) : '') + ') in ' + r.secs + 's. Telegram: ' + r.telegram + slow, /FAILED|not configured/.test(r.telegram) ? 'warning' : 'success');
     if (r.stock) toast(r.stock, 'warning');
     { const n = items.filter(it => it.taskId).length; if (n) { toast(n > 1 ? n + ' tasks completed ✅' : 'Task completed ✅', 'success'); S.taskLink = null; tkBanner(); S.tk.d = null; setTimeout(tkBadge, 1500); } }
@@ -1968,7 +1968,7 @@ $('#submitBtn').addEventListener('click', async () => {
     if (!loc && needLoc) toast('Location was not available, so it was not added to Telegram.', 'warning');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     doneSheet(r, items); sbPaint();
-    distAfter(r.stamps, items); photoAfter(r.stamps, fpSets);
+    distAfter(r.stamps, items); photoAfter(r.stamps, fpSets); if (r.taskCheck) setTimeout(() => { api('taskAfter', S.token, r.stamps).catch(() => {}); }, 2500);
     loadSummary(); loadLast();
   } catch (e) { pgEnd('Not saved', 'bad', 2500); if (!e.net) S.batchId = null; toast(e.message + (e.net ? ' If you retry, nothing is saved twice.' : ''), 'danger'); }
   S.submitting = false; busy(btn, false);
