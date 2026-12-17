@@ -5228,14 +5228,14 @@ function tabDefaults(role) { return role === 'Supervisor' || role === 'Admin' ? 
 function canTab(k) { const u = S.user; if (!u) return false; if (u.role === 'Admin') return true; return (Array.isArray(u.tabs) ? u.tabs : tabDefaults(u.role)).includes(k); }
 function paintTabs() {
   const u = S.user, adm = u.role === 'Admin';
-  show($('.bottom-nav [data-tab="records"]'), canTab('records')); show($('#navTasks'), canTab('tasks')); show($('#navStock'), adm || (u.role === 'Supervisor' && canTab('stock'))); show($('#navPoints'), canTab('points'));
+  show($('.bottom-nav [data-tab="records"]'), canTab('records')); show($('#navTasks'), canTab('tasks')); show($('#navStock'), adm || canTab('stock')); show($('#navPoints'), canTab('points'));
 }
 S.uTabs = { custom: false, set: new Set() };
 function paintUTabs() {
-  const role = $('#uRole').value, items = ['records', 'tasks'].concat(role === 'Supervisor' ? ['stock'] : []).concat(['points']);
+  const role = $('#uRole').value, items = ['records', 'tasks', 'stock', 'points'];
   show($('#uTabsW'), role !== 'Admin');
-  $('#uTabs').innerHTML = items.map(k => '<button type="button" class="chip' + (S.uTabs.set.has(k) ? ' active' : '') + '" data-k="' + k + '">' + TAB_NAMES[k] + '</button>').join('') + (S.uTabs.custom ? '<button type="button" class="chip" data-k="__reset">Reset to default</button>' : '');
-  $('#uTabsHint').textContent = S.uTabs.custom ? 'Custom: this person sees New and the ticked tabs only.' : 'Default for ' + roleName(role) + ': New, ' + tabDefaults(role).filter(k => k !== 'stock' || role === 'Supervisor').map(k => TAB_NAMES[k]).join(', ') + '.';
+  $('#uTabs').innerHTML = items.map(k => '<button type="button" class="chip' + (S.uTabs.set.has(k) ? ' active' : '') + '" data-k="' + k + '">' + (k === 'stock' ? 'Stock (view)' : TAB_NAMES[k]) + '</button>').join('') + (S.uTabs.custom ? '<button type="button" class="chip" data-k="__reset">Reset to default</button>' : '');
+  $('#uTabsHint').textContent = S.uTabs.custom ? 'Custom: this person sees New and the ticked tabs only.' : 'Default for ' + roleName(role) + ': New, ' + tabDefaults(role).map(k => TAB_NAMES[k]).join(', ') + '.';
 }
 $('#uTabs').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
