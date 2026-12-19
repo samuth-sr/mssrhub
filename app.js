@@ -5425,7 +5425,79 @@ function renderPoints() {
   $('#ptTbl').innerHTML = h;
 }
 $('#ptTbl').addEventListener('click', e => { const tr = e.target.closest('.pt-br'); if (!tr) return; S.pt.open[tr.dataset.b] = S.pt.open[tr.dataset.b] === false; renderPoints(); });
-$('#ptRange').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.pt.range = b.dataset.r; if (b.dataset.r === 'custom' && !$('#ptFrom').value) { $('#ptFrom').value = ymd(dAdd(new Date(), -6)); $('#ptTo').value = ymd(new Date()); } loadPoints(); });
+/* ---- Points calendar (Custom range): points under each date, details of the selected date or range ---- */
+S.pt.cal = { month: '', a: '', b: '', who: '', cache: {}, det: 'act', rseq: 0, dseq: 0 };
+const CAL_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const calMonthsOf = (from, to) => { const out = []; let y = +from.slice(0, 4), m = +from.slice(5, 7); const ye = +to.slice(0, 4), me = +to.slice(5, 7); while (y < ye || (y === ye && m <= me)) { out.push(y + '-' + String(m).padStart(2, '0')); if (++m > 12) { m = 1; y++; } } return out; };
+async function calLoadMonth(ym) {
+  const C = S.pt.cal, key = ym + '|' + C.who; if (C.cache[key]) return C.cache[key];
+  C.pend = C.pend || {}; if (C.pend[key]) return C.pend[key];      // a request already on its way is shared
+  const y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate(), who = C.who;
+  return (C.pend[key] = api('getPointCal', S.token, ym + '-01', ym + '-' + String(last).padStart(2, '0'), who).then(d => { delete C.pend[key]; return (C.cache[key] = d.rows || []); }, e => { delete C.pend[key]; throw e; }));
+}
+const calRowsOf = (from, to) => { const C = S.pt.cal, out = []; calMonthsOf(from, to).forEach(ym => (C.cache[ym + '|' + C.who] || []).forEach(r => { if (r.d >= from && r.d <= to) out.push(r); })); return out; };
+function calInit() {
+  const C = S.pt.cal, wide = isWide(), st = ((S.pt.data && S.pt.data.staff) || []).slice().sort((x, y) => x.user.localeCompare(y.user));
+  C.a = $('#ptFrom').value; C.b = $('#ptTo').value; C.month = (C.b || ymd(new Date())).slice(0, 7);
+  if (!wide) C.who = '';
+  show($('#ptCalWho'), wide && st.length > 1);
+  $('#ptCalWho').innerHTML = '<option value="">All staff</option>' + st.map(s => '<option value="' + esc(s.user) + '">' + esc(s.user) + (s.branch && s.branch !== '(none)' ? ' · ' + esc(s.branch) : '') + '</option>').join('');
+  $('#ptCalWho').value = C.who; calRender(); calDetail();
+}
+function calRender() {
+  const C = S.pt.cal; if (!C.month) return;
+  const y = +C.month.slice(0, 4), m = +C.month.slice(5, 7), nd = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = ymd(new Date());
+  const key = C.month + '|' + C.who, rows = C.cache[key];
+  if (!rows) { const my = ++C.rseq; calLoadMonth(C.month).then(() => { if (my === C.rseq) { calRender(); calDetail(); } }).catch(e => toast(e.message, 'danger')); }
+  const tot = {}; (rows || []).forEach(r => { const t = tot[r.d] = tot[r.d] || { p: 0, n: 0 }; t.p += r.p; t.n += r.n; });
+  const W = (S.pt.data && S.pt.data.work) || {}, hs = {}; (W.hol || []).forEach(h => { hs[h.d] = 1; });
+  const lo = C.a && C.b ? (C.a < C.b ? C.a : C.b) : C.a, hi = C.a && C.b ? (C.a < C.b ? C.b : C.a) : C.a;
+  let cells = ''; for (let i = 0; i < lead; i++) cells += '<div class="pc-d" style="visibility:hidden"></div>';
+  for (let d = 1; d <= nd; d++) {
+    const ds = C.month + '-' + String(d).padStart(2, '0'), dow = new Date(y, m - 1, d).getDay(), wk = (W.wd || [1, 2, 3, 4, 5]).includes(dow), t = tot[ds];
+    let cls = 'pc-d'; if (dow === 0 || dow === 6) cls += ' we'; if (ds === today) cls += ' td'; if (ds > today) cls += ' fu';
+    if (lo && ds >= lo && ds <= hi) cls += ' in'; if (lo && ds === lo) cls += ' st'; if (lo && ds === hi) cls += ' en';
+    let sub = ''; if (t && t.p) sub = ptN(t.p); else if (hs[ds]) { sub = 'Off'; cls += ' off'; } else if (rows && wk && ds <= today) { sub = '0'; cls += ' z'; }
+    cells += '<button type="button" class="' + cls + '" data-d="' + ds + '"><b>' + d + '</b><em>' + sub + '</em></button>';
+    if ((lead + d) % 7 === 0) cells += '</div><div class="pc-wk">';
+  }
+  for (let i = (lead + nd) % 7; i && i < 7; i++) cells += '<div class="pc-d" style="visibility:hidden"></div>';
+  $('#ptCal').innerHTML = '<div class="pc-hd"><button type="button" data-nav="-1" aria-label="Previous month">‹</button><span>' + CAL_MON[m - 1] + ' ' + y + (rows ? '' : ' <span class="spinner-border spinner-border-sm"></span>') + '</span><button type="button" data-nav="1" aria-label="Next month">›</button></div>' +
+    '<div class="pc-wk pc-wh">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<div>' + x + '</div>').join('') + '</div><div class="pc-wk">' + cells + '</div>';
+}
+async function calDetail() {
+  const C = S.pt.cal, box = $('#ptCalDet'); if (!C.a) { box.innerHTML = ''; return; }
+  const lo = C.b && C.b < C.a ? C.b : C.a, hi = C.b && C.b > C.a ? C.b : C.a, my = ++C.dseq;
+  try { await Promise.all(calMonthsOf(lo, hi).map(calLoadMonth)); } catch (e) { toast(e.message, 'danger'); return; }
+  if (my !== C.dseq) return;
+  const rows = calRowsOf(lo, hi), P = rows.reduce((s, r) => s + r.p, 0), N = rows.reduce((s, r) => s + r.n, 0), one = lo === hi;
+  const fd = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const group = list => { const g = {}; list.forEach(r => { const t = g[r.t] = g[r.t] || {}, k = r.s + '\u0001' + r.a, x = t[k] = t[k] || { s: r.s, a: r.a, n: 0, p: 0 }; x.n += r.n; x.p += r.p; }); return g; };
+  const block = list => { const g = group(list); return Object.keys(g).sort().map(t => { const its = Object.values(g[t]).sort((x, y) => y.p - x.p), sum = its.reduce((s, x) => s + x.p, 0); return '<div class="pd-cat">' + esc(t) + ' · ' + ptN(sum) + ' pts</div>' + its.map(x => '<div class="pd-r"><div class="n">' + esc(x.a) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div><div class="c">' + x.n + '×</div><div class="p">' + ptN(x.p) + '</div></div>').join(''); }).join(''); };
+  let body;
+  if (!rows.length) body = '<div class="small text-muted py-2">No records ' + (one ? 'on this day.' : 'in this range.') + '</div>';
+  else if (one || C.det === 'act') body = block(rows);
+  else { const days = {}; rows.forEach(r => { (days[r.d] = days[r.d] || []).push(r); }); body = Object.keys(days).sort().map(d => '<div class="pd-cat" style="color:var(--ink)">' + fd(d) + ' · ' + ptN(days[d].reduce((s, r) => s + r.p, 0)) + ' pts</div>' + block(days[d]).replace(/<div class="pd-cat">[^<]*<\/div>/g, m => m.replace('pd-cat', 'pd-cat" style="margin:4px 0 0'))).join(''); }
+  const W = (S.pt.data && S.pt.data.work) || {}, st = (S.pt.data && S.pt.data.staff) || [], per = { cur: { from: lo, to: hi } };
+  const target = C.who ? ptTargetFor(per, S.pt.data || {}, C.who, (st.find(s => s.user === C.who) || {}).branch) : st.reduce((s, x) => s + ptTargetFor(per, S.pt.data || {}, x.user, x.branch), 0);
+  const days = Math.round((Date.parse(hi) - Date.parse(lo)) / 864e5) + 1;
+  box.innerHTML = '<div class="pcal-det"><div class="pd-h"><div>' + (one ? fd(lo) : fmtD(lo) + ' – ' + fmtD(hi)) + '</div><span>' + ptN(P) + ' pts · ' + N + ' record' + (N === 1 ? '' : 's') + '</span></div>' +
+    (one ? '' : '<div class="chips my-2"><button type="button" class="chip' + (C.det === 'act' ? ' active' : '') + '" data-det="act">By activity</button><button type="button" class="chip' + (C.det === 'day' ? ' active' : '') + '" data-det="day">By day</button></div>') + body +
+    '<div class="pd-tot"><span>' + days + ' day' + (days === 1 ? '' : 's') + ', ' + wkCount(lo, hi, W) + ' working</span>' + (target > 0 ? '<span>Target ' + ptN(target) + ' · <b>' + Math.round(P / target * 100) + '%</b></span>' : '') + '</div></div>';
+}
+$('#ptCal').addEventListener('click', e => {
+  const C = S.pt.cal, nav = e.target.closest('[data-nav]'), d = e.target.closest('.pc-d[data-d]');
+  if (nav) { let y = +C.month.slice(0, 4), m = +C.month.slice(5, 7) + +nav.dataset.nav; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } C.month = y + '-' + String(m).padStart(2, '0'); calRender(); return; }
+  if (!d) return; const ds = d.dataset.d;
+  if (!C.a || C.b) { C.a = ds; C.b = ''; } else if (ds < C.a) { C.b = C.a; C.a = ds; } else C.b = ds;
+  if (!C.b) C.b = '';
+  calRender(); calDetail();
+});
+$('#ptCalDet').addEventListener('click', e => { const b = e.target.closest('[data-det]'); if (!b) return; S.pt.cal.det = b.dataset.det; calDetail(); });
+$('#ptCalWho').addEventListener('change', e => { S.pt.cal.who = e.target.value; calRender(); calDetail(); });
+$('#ptCalClear').addEventListener('click', () => { const C = S.pt.cal; C.a = C.b = ''; calRender(); calDetail(); });
+$('#ptCalApply').addEventListener('click', () => { const C = S.pt.cal; if (!C.a) { toast('Tap a date first.', 'warning'); return; } const lo = C.b && C.b < C.a ? C.b : C.a, hi = C.b && C.b > C.a ? C.b : C.a; $('#ptFrom').value = lo; $('#ptTo').value = hi; C.cache = {}; loadPoints(); });
+$('#ptRange').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.pt.range = b.dataset.r; if (b.dataset.r === 'custom' && !$('#ptFrom').value) { $('#ptFrom').value = ymd(dAdd(new Date(), -6)); $('#ptTo').value = ymd(new Date()); } loadPoints(); if (b.dataset.r === 'custom') calInit(); });
 $('#ptSort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.pt.sort = b.dataset.s; ptSortChips(); renderPoints(); });
 $('#ptCmp').addEventListener('change', () => { S.pt.cmp = $('#ptCmp').checked; loadPoints(); });
 ['#ptFrom', '#ptTo'].forEach(s => $(s).addEventListener('change', () => loadPoints()));
